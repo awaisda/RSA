@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+
+{% block title %}Products | RSA Retail{% endblock %}
+{% block page_title %}Products Management{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <div class="row align-items-center">
+            <div class="col-md-8">
+                <form method="get" class="row g-3">
+                    <div class="col-md-5">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white border-end-0"><i class="bi bi-search"></i></span>
+                            <input type="text" name="search" class="form-control border-start-0" placeholder="Search by name or SKU..." value="{{ request.GET.search }}">
+                        </div>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="category" class="form-select">
+                            <option value="">All Categories</option>
+                            {% for category in categories %}
+                                <option value="{{ category.id }}" {% if request.GET.category == category.id|stringformat:"i" %}selected{% endif %}>{{ category.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="status" class="form-select">
+                            <option value="">Stock Status</option>
+                            <option value="low" {% if request.GET.status == 'low' %}selected{% endif %}>Low Stock</option>
+                            <option value="out" {% if request.GET.status == 'out' %}selected{% endif %}>Out of Stock</option>
+                        </select>
+                    </div>
+                    <div class="col-md-1">
+                        <button type="submit" class="btn btn-primary h-100 w-100"><i class="bi bi-filter"></i></button>
+                    </div>
+                </form>
+            </div>
+            <div class="col-md-4 text-md-end mt-3 mt-md-0">
+                <a href="{% url 'inventory:product_create' %}" class="btn btn-primary">
+                    <i class="bi bi-plus-lg me-2"></i>Add Product
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Product Info</th>
+                        <th>Category</th>
+                        <th>Pricing ({{ CURRENCY_SYMBOL }})</th>
+                        <th>Stock Qty</th>
+                        <th>Status</th>
+                        <th class="text-end pe-4">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for product in products %}
+                        <tr>
+                            <td class="ps-4">
+                                <div class="fw-bold">{{ product.name }}</div>
+                                <small class="text-muted">{{ product.sku }}</small>
+                            </td>
+                            <td>{{ product.category.name|default:"Uncategorized" }}</td>
+                            <td>
+                                <div><small class="text-muted">Sale:</small> {{ product.unit_price }}</div>
+                                <div><small class="text-muted">Cost:</small> {{ product.cost_price }}</div>
+                            </td>
+                            <td>
+                                <span class="fw-bold {% if product.stock_quantity == 0 %}text-danger{% elif product.is_low_stock %}text-warning{% endif %}">
+                                    {{ product.stock_quantity }}
+                                </span>
+                            </td>
+                            <td>
+                                {% if product.stock_quantity == 0 %}
+                                    <span class="badge bg-danger rounded-pill">Out of Stock</span>
+                                {% elif product.is_low_stock %}
+                                    <span class="badge bg-warning text-dark rounded-pill">Low Stock</span>
+                                {% else %}
+                                    <span class="badge bg-success rounded-pill">Normal</span>
+                                {% endif %}
+                                {% if not product.is_active %}
+                                    <span class="badge bg-secondary rounded-pill">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end pe-4">
+                                <a href="{% url 'inventory:product_detail' product.id %}" class="btn btn-sm btn-light border" title="View Detail">
+                                    <i class="bi bi-eye"></i>
+                                </a>
+                                <a href="{% url 'inventory:product_edit' product.id %}" class="btn btn-sm btn-light border mx-1" title="Edit">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                {% if user.profile.role == 'admin' %}
+                                <a href="{% url 'inventory:product_delete' product.id %}" class="btn btn-sm btn-outline-danger" title="Delete">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">No products found.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if is_paginated %}
+    <div class="card-footer bg-white border-0 py-3">
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center mb-0">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.category %}&category={{ request.GET.category }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}">Previous</a>
+                    </li>
+                {% endif %}
+                
+                <li class="page-item active"><a class="page-link" href="#">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</a></li>
+                
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.category %}&category={{ request.GET.category }}{% endif %}{% if request.GET.status %}&status={{ request.GET.status }}{% endif %}">Next</a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

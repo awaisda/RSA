@@ -1,0 +1,86 @@
+{% extends 'base.html' %}
+
+{% block title %}Stock Movements | RSA Retail{% endblock %}
+{% block page_title %}Stock Movement History{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-body">
+        <form method="get" class="row g-3">
+            <div class="col-md-4">
+                <input type="text" name="search" class="form-control" placeholder="Filter by product name..." value="{{ request.GET.search }}">
+            </div>
+            <div class="col-md-3">
+                <select name="type" class="form-select">
+                    <option value="">Adjustment Type</option>
+                    <option value="restock">Restock</option>
+                    <option value="damage">Damage</option>
+                    <option value="return">Return</option>
+                    <option value="correction">Correction</option>
+                </select>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-primary w-100">Filter</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th class="ps-4">Date & Time</th>
+                        <th>Product</th>
+                        <th>Type</th>
+                        <th>Quantity Change</th>
+                        <th>Note</th>
+                        <th class="text-end pe-4">Adjusted By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for adj in adjustments %}
+                        <tr>
+                            <td class="ps-4">{{ adj.adjusted_at|date:"d M Y, H:i" }}</td>
+                            <td class="fw-bold">{{ adj.product.name }}</td>
+                            <td>
+                                <span class="badge bg-info-subtle text-info text-capitalize">{{ adj.adjustment_type }}</span>
+                            </td>
+                            <td class="fw-bold {% if adj.quantity_change > 0 %}text-success{% else %}text-danger{% endif %}">
+                                {{ adj.quantity_change|stringformat:"+d" }}
+                            </td>
+                            <td class="small">{{ adj.note|default:"-" }}</td>
+                            <td class="text-end pe-4">{{ adj.adjusted_by.username }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="6" class="text-center py-5 text-muted">No stock movements found.</td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+    {% if is_paginated %}
+    <div class="card-footer bg-white border-0 py-3">
+        <nav aria-label="Page navigation">
+            <ul class="pagination justify-content-center mb-0">
+                {% if page_obj.has_previous %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.previous_page_number }}">Previous</a>
+                    </li>
+                {% endif %}
+                <li class="page-item active"><a class="page-link" href="#">{{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</a></li>
+                {% if page_obj.has_next %}
+                    <li class="page-item">
+                        <a class="page-link" href="?page={{ page_obj.next_page_number }}">Next</a>
+                    </li>
+                {% endif %}
+            </ul>
+        </nav>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}

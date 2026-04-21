@@ -1,0 +1,64 @@
+{% extends 'base.html' %}
+
+{% block title %}Categories | RSA Retail{% endblock %}
+{% block page_title %}Categories Management{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-4">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold">About Categories</h6>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small">Categories help you organize your products for easier filtering and reporting. You cannot delete a category that currently contains products.</p>
+                <a href="{% url 'inventory:category_create' %}" class="btn btn-primary w-100">
+                    <i class="bi bi-plus-lg me-2"></i>Add Category
+                </a>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card shadow-sm border-0">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th class="ps-4">Name</th>
+                                <th>Description</th>
+                                <th class="text-center">Products</th>
+                                <th class="text-end pe-4">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for category in categories %}
+                                <tr>
+                                    <td class="ps-4 fw-bold">{{ category.name }}</td>
+                                    <td class="small text-muted">{{ category.description|truncatechars:50 }}</td>
+                                    <td class="text-center">
+                                        <span class="badge bg-secondary rounded-pill">{{ category.products.count }}</span>
+                                    </td>
+                                    <td class="text-end pe-4">
+                                        <a href="{% url 'inventory:category_edit' category.id %}" class="btn btn-sm btn-light border mx-1" title="Edit">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <a href="{% url 'inventory:category_delete' category.id %}" class="btn btn-sm btn-outline-danger" title="Delete">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </td>
+                                </tr>
+                            {% empty %}
+                                <tr>
+                                    <td colspan="4" class="text-center py-5 text-muted">No categories created yet.</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

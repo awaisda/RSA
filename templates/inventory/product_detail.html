@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% load crispy_forms_tags %}
+
+{% block title %}{{ product.name }} | RSA Retail{% endblock %}
+{% block page_title %}Product Details{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold">{{ product.name }}</h5>
+                <div>
+                    <a href="{% url 'inventory:product_edit' product.id %}" class="btn btn-sm btn-outline-primary"><i class="bi bi-pencil me-1"></i> Edit</a>
+                </div>
+            </div>
+            <div class="card-body">
+                <div class="row mb-4">
+                    <div class="col-md-6 border-end">
+                        <p class="text-muted small text-uppercase mb-1">SKU</p>
+                        <p class="fw-bold">{{ product.sku }}</p>
+                        
+                        <p class="text-muted small text-uppercase mb-1">Category</p>
+                        <p>{{ product.category.name|default:"Uncategorized" }}</p>
+                        
+                        <p class="text-muted small text-uppercase mb-1">Status</p>
+                        <p>
+                            {% if product.is_active %}
+                                <span class="badge bg-success">Active</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Inactive</span>
+                            {% endif %}
+                        </p>
+                    </div>
+                    <div class="col-md-6 ps-md-4">
+                        <p class="text-muted small text-uppercase mb-1">Sale Price</p>
+                        <h4 class="text-primary fw-bold">{{ CURRENCY_SYMBOL }} {{ product.unit_price }}</h4>
+                        
+                        <p class="text-muted small text-uppercase mb-1">Cost Price</p>
+                        <p class="text-secondary">{{ CURRENCY_SYMBOL }} {{ product.cost_price }}</p>
+                        
+                        <p class="text-muted small text-uppercase mb-1">Profit/Unit</p>
+                        <p class="text-success fw-bold">{{ CURRENCY_SYMBOL }} {{ product.unit_price|add:0|floatformat:2 }}</p> 
+                        {# Calculation placeholder; ideally done in model or custom tag #}
+                    </div>
+                </div>
+                
+                <h6 class="fw-bold text-uppercase small text-muted mb-3">Description</h6>
+                <p>{{ product.description|default:"No description provided." }}</p>
+            </div>
+        </div>
+
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold">Recent Stock Movement</h6>
+            </div>
+            <div class="card-body p-0">
+                <table class="table table-sm table-hover mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-3">Date</th>
+                            <th>Type</th>
+                            <th>Change</th>
+                            <th>Adjusted By</th>
+                            <th class="pe-3">Note</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for adj in adjustments %}
+                        <tr>
+                            <td class="ps-3">{{ adj.adjusted_at|date:"d M Y, H:i" }}</td>
+                            <td><span class="badge bg-info-subtle text-info text-capitalize">{{ adj.adjustment_type }}</span></td>
+                            <td class="fw-bold {% if adj.quantity_change > 0 %}text-success{% else %}text-danger{% endif %}">
+                                {{ adj.quantity_change|stringformat:"+d" }}
+                            </td>
+                            <td>{{ adj.adjusted_by.username }}</td>
+                            <td class="pe-3 small">{{ adj.note }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted">No stock movements recorded yet.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="card shadow-sm border-0 mb-4 text-center">
+            <div class="card-body py-4">
+                <p class="text-muted mb-1">Current Stock</p>
+                <h1 class="display-4 fw-bold {% if product.stock_quantity == 0 %}text-danger{% elif product.is_low_stock %}text-warning{% else %}text-success{% endif %}">
+                    {{ product.stock_quantity }}
+                </h1>
+                <p class="small text-muted mb-0">Threshold: {{ product.low_stock_threshold }}</p>
+            </div>
+        </div>
+
+        {% if user.profile.role == 'admin' %}
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold">Adjust Stock</h6>
+            </div>
+            <div class="card-body">
+                <form action="{% url 'inventory:adjust_stock' product.id %}" method="post">
+                    {% csrf_token %}
+                    {{ adjustment_form|crispy }}
+                    <div class="d-grid gap-2">
+                        <button type="submit" class="btn btn-primary">Update Stock</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

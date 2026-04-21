@@ -1,0 +1,70 @@
+<div id="sidebar">
+    <div class="sidebar-header">
+        <h4 class="mb-0 text-white"><i class="bi bi-box-seam me-2"></i>RSA Retail</h4>
+        <small class="text-white-50">Inventory System</small>
+    </div>
+    
+    <div class="mt-4">
+        <a href="{% url 'dashboard:home' %}" class="nav-link {% if request.resolver_match.app_name == 'dashboard' %}active{% endif %}">
+            <i class="bi bi-speedometer2"></i> Dashboard
+        </a>
+        
+        <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Inventory</div>
+        <a href="{% url 'inventory:product_list' %}" class="nav-link {% if request.resolver_match.app_name == 'inventory' and 'categories' not in request.path %}active{% endif %}">
+            <i class="bi bi-tag"></i> Products
+        </a>
+        <a href="{% url 'inventory:category_list' %}" class="nav-link {% if 'categories' in request.path %}active{% endif %}">
+            <i class="bi bi-grid"></i> Categories
+        </a>
+        <a href="{% url 'inventory:adjustment_list' %}" class="nav-link {% if 'stock-adjustments' in request.path %}active{% endif %}">
+            <i class="bi bi-arrow-left-right"></i> Stock Moves
+        </a>
+        <a href="{% url 'inventory:low_stock' %}" class="nav-link {% if 'low-stock' in request.path %}active{% endif %} d-flex justify-content-between">
+            <span><i class="bi bi-exclamation-triangle"></i> Low Stock</span>
+            {% if low_stock_count > 0 %}
+                <span class="badge rounded-pill bg-danger">{{ low_stock_count }}</span>
+            {% endif %}
+        </a>
+
+        <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Transactions</div>
+        <a href="{% url 'sales:sale_list' %}" class="nav-link {% if request.resolver_match.app_name == 'sales' %}active{% endif %}">
+            <i class="bi bi-cart"></i> Sales History
+        </a>
+        <a href="{% url 'sales:sale_new' %}" class="nav-link {% if request.resolver_match.url_name == 'sale_new' %}active{% endif %}">
+            <i class="bi bi-plus-circle"></i> New Sale
+        </a>
+
+        <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Reporting</div>
+        <a href="{% url 'reports:sales_report' %}" class="nav-link {% if 'reports/sales' in request.path %}active{% endif %}">
+            <i class="bi bi-file-earmark-text"></i> Sales Report
+        </a>
+        <a href="{% url 'reports:inventory_report' %}" class="nav-link {% if 'reports/inventory' in request.path %}active{% endif %}">
+            <i class="bi bi-boxes"></i> Inventory Report
+        </a>
+
+        {% if user.profile.role == 'admin' %}
+            <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">System</div>
+            <a href="{% url 'accounts:user_list' %}" class="nav-link {% if request.resolver_match.app_name == 'accounts' %}active{% endif %}">
+                <i class="bi bi-people"></i> User Management
+            </a>
+        {% endif %}
+    </div>
+
+    <div class="mt-auto p-4 border-top border-secondary">
+        <div class="d-flex align-items-center mb-3">
+            <div class="avatar bg-primary text-white rounded-circle me-3 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
+                {{ user.username|first|upper }}
+            </div>
+            <div>
+                <div class="fw-bold">{{ user.get_full_name|default:user.username }}</div>
+                <small class="badge bg-secondary">{{ user.profile.get_role_display }}</small>
+            </div>
+        </div>
+        <form action="{% url 'logout' %}" method="post">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger btn-sm w-100">
+                <i class="bi bi-box-arrow-right me-2"></i> Logout
+            </button>
+        </form>
+    </div>
+</div>

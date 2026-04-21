@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <style>
+        body { font-family: sans-serif; font-size: 11pt; color: #333; }
+        .header { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 20px; }
+        .company-name { font-size: 20pt; font-weight: bold; color: #0f172a; }
+        .report-title { font-size: 14pt; color: #64748b; margin-top: 5px; }
+        
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background-color: #0f172a; color: white; padding: 10px; text-align: left; }
+        td { border-bottom: 1px solid #e2e8f0; padding: 8px; }
+        .text-right { text-align: right; }
+        .footer { position: fixed; bottom: 0; width: 100%; text-align: center; font-size: 9pt; color: #94a3b8; padding: 10px 0; border-top: 1px solid #e2e8f0; }
+        .summary-box { margin-top: 30px; background-color: #f8fafc; padding: 15px; border: 1px solid #e2e8f0; }
+        .total-row { font-weight: bold; font-size: 13pt; color: #0284c7; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="company-name">RSA Retail Management System</div>
+        <div class="report-title">Sales Business Report</div>
+        <small>Generated on: {{ generated_at|date:"d M Y, H:i" }}</small>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th>TXN ID</th>
+                <th>Date</th>
+                <th>User</th>
+                <th class="text-right">Revenue ({{ currency }})</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for sale in sales %}
+            <tr>
+                <td>{{ sale.transaction_id }}</td>
+                <td>{{ sale.sale_date|date:"d/m/Y" }}</td>
+                <td>{{ sale.recorded_by.username }}</td>
+                <td class="text-right">{{ sale.total_revenue|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div class="summary-box">
+        <div class="total-row">
+            Total Report Revenue: {{ currency }} {{ total_revenue|floatformat:2 }}
+        </div>
+        <p>Total Transactions: {{ sales|length }}</p>
+    </div>
+
+    <div class="footer">
+        Page [[page_number]] | RSA Retail Management System - Confidential
+    </div>
+</body>
+</html>
