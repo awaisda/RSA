@@ -1,0 +1,176 @@
+{% extends 'base.html' %}
+{% block title %}Sales Patterns | RSA Analytics{% endblock %}
+{% block page_title %}Sales Patterns{% endblock %}
+
+{% block content %}
+<!-- Summary Row -->
+<div class="row g-4 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #6366f1 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Transactions (30 days)</div>
+        <div class="fw-bold fs-3">{{ total_txns_30d }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #10b981 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Peak Day</div>
+        <div class="fw-bold fs-3 text-success">{{ peak_day }}</div>
+        <div class="small text-muted">Most transactions this period</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #0ea5e9 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Analysis Period</div>
+        <div class="fw-bold fs-3">{{ period_days }} days</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4 mb-4">
+  <!-- Day-of-Week Bar Chart -->
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-calendar-week me-2 text-primary"></i>Transactions by Day of Week</h6>
+      </div>
+      <div class="card-body">
+        <canvas id="dayChart" height="100"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Category Doughnut -->
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-pie-chart me-2 text-success"></i>Category Breakdown</h6>
+      </div>
+      <div class="card-body d-flex align-items-center justify-content-center">
+        <canvas id="catChart" style="max-width:260px;"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Hourly Heatmap -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-grid-3x3 me-2 text-warning"></i>Hourly Transaction Heatmap (last 30 days)</h6>
+  </div>
+  <div class="card-body">
+    <canvas id="heatmapChart" height="100"></canvas>
+    <div class="text-center text-muted small mt-2">X-axis: Hour of Day (0–23) &nbsp;|&nbsp; Y-axis: Day of Week</div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-chart-matrix@1.3.0/dist/chartjs-chart-matrix.min.js"></script>
+<script>
+const dayLabels = {{ day_labels|safe }};
+const dayTotals = {{ day_totals|safe }};
+const catLabels = {{ cat_labels|safe }};
+const catValues = {{ cat_values|safe }};
+const heatmapData = {{ heatmap_data|safe }};
+
+// Day-of-week bar
+new Chart(document.getElementById('dayChart'), {
+  type: 'bar',
+  data: {
+    labels: dayLabels,
+    datasets: [{
+      label: 'Transactions',
+      data: dayTotals,
+      backgroundColor: dayTotals.map((v,i) =>
+        i === dayTotals.indexOf(Math.max(...dayTotals))
+          ? '#6366f1' : 'rgba(99,102,241,0.35)'
+      ),
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { display: false } },
+    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+  }
+});
+
+// Category doughnut
+const palette = ['#6366f1','#10b981','#f59e0b','#0ea5e9','#8b5cf6','#ef4444','#ec4899','#14b8a6'];
+new Chart(document.getElementById('catChart'), {
+  type: 'doughnut',
+  data: {
+    labels: catLabels,
+    datasets: [{
+      data: catValues,
+      backgroundColor: palette.slice(0, catLabels.length),
+      borderWidth: 0,
+    }]
+  },
+  options: {
+    cutout: '60%',
+    plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } }
+  }
+});
+
+// Heatmap (matrix)
+const maxVal = heatmapData.reduce((m, d) => Math.max(m, d.v), 0) || 1;
+new Chart(document.getElementById('heatmapChart'), {
+  type: 'matrix',
+  data: {
+    datasets: [{
+      label: 'Transactions',
+      data: heatmapData,
+      backgroundColor: ctx => {
+        const v = ctx.dataset.data[ctx.dataIndex]?.v || 0;
+        const alpha = (v / maxVal) * 0.85 + 0.1;
+        return `rgba(99,102,241,${alpha.toFixed(2)})`;
+      },
+      borderColor: 'transparent',
+      borderWidth: 1,
+      width: ctx => {
+        const a = ctx.chart.chartArea || {};
+        return (a.right - a.left) / 24 - 2;
+      },
+      height: ctx => {
+        const a = ctx.chart.chartArea || {};
+        return (a.bottom - a.top) / 7 - 2;
+      },
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          title: () => '',
+          label: ctx => {
+            const d = ctx.dataset.data[ctx.dataIndex];
+            const days = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+            return `${days[d.y]} @ ${String(d.x).padStart(2,'0')}:00 — ${d.v} txn(s)`;
+          }
+        }
+      }
+    },
+    scales: {
+      x: {
+        type: 'linear', min: 0, max: 23,
+        ticks: { stepSize: 1, callback: v => `${String(v).padStart(2,'0')}h` }
+      },
+      y: {
+        type: 'linear', min: 0, max: 6,
+        ticks: { stepSize: 1, callback: v => ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][v] || '' }
+      }
+    }
+  }
+});
+</script>
+{% endblock %}

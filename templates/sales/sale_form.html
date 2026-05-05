@@ -5,268 +5,331 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-lg-9">
-        <form id="saleForm" method="post">
-            {% csrf_token %}
-            <input type="hidden" name="sale_data" id="saleDataInput">
-            
-            <!-- Products Table -->
-            <div class="card shadow-sm border-0 mb-4">
-                <div class="card-header bg-white py-3">
-                    <h6 class="mb-0 fw-bold">Line Items</h6>
-                </div>
-                <div class="card-body p-0">
-                    <table class="table align-middle mb-0" id="itemsTable">
-                        <thead class="bg-light">
-                            <tr>
-                                <th class="ps-4">Product</th>
-                                <th width="150px">Stock</th>
-                                <th width="150px">Price ({{ CURRENCY_SYMBOL }})</th>
-                                <th width="120px">Qty</th>
-                                <th width="150px">Subtotal</th>
-                                <th width="50px" class="pe-4 text-center"></th>
-                            </tr>
-                        </thead>
-                        <tbody id="itemsBody">
-                            <!-- Rows added by JS -->
-                        </tbody>
-                    </table>
-                    <div class="p-3 border-top">
-                        <button type="button" class="btn btn-outline-primary btn-sm" id="addRowBtn">
-                            <i class="bi bi-plus-lg me-1"></i> Add Product
-                        </button>
-                    </div>
-                </div>
-            </div>
+  <div class="col-lg-9">
+    <form id="saleForm" method="post">
+      {% csrf_token %}
+      <input type="hidden" name="sale_data" id="saleDataInput">
 
-            <!-- Notes -->
-            <div class="card shadow-sm border-0">
-                <div class="card-body">
-                    <label class="form-label fw-bold small text-uppercase">Sale Notes</label>
-                    <textarea id="notes" class="form-control" rows="2" placeholder="Optional notes about this transaction..."></textarea>
-                </div>
+      <!-- ── Barcode / SKU Scanner ─────────────────────────────────────── -->
+      <div class="card shadow-sm border-0 mb-4 border-start border-4 border-primary">
+        <div class="card-body py-3">
+          <div class="row align-items-center g-2">
+            <div class="col-auto">
+              <i class="bi bi-upc-scan fs-3 text-primary"></i>
             </div>
-        </form>
-    </div>
-
-    <!-- Summary Sidebar -->
-    <div class="col-lg-3">
-        <div class="card shadow-sm border-0 mb-4 sticky-top" style="top: 20px;">
-            <div class="card-header bg-white py-3">
-                <h6 class="mb-0 fw-bold">Order Summary</h6>
+            <div class="col">
+              <label class="form-label fw-bold small text-uppercase mb-1" for="barcodeInput">
+                Barcode / SKU Scanner
+              </label>
+              <input type="text"
+                     id="barcodeInput"
+                     class="form-control"
+                     placeholder="Scan barcode or type SKU and press Enter…"
+                     autocomplete="off"
+                     autofocus>
             </div>
-            <div class="card-body">
-                <div class="d-flex justify-content-between mb-2">
-                    <span class="text-muted">Subtotal</span>
-                    <span id="summarySubtotal" class="fw-bold">{{ CURRENCY_SYMBOL }} 0.00</span>
-                </div>
-                <div class="mb-3">
-                    <label class="form-label small text-muted text-uppercase mb-1">Discount Amount</label>
-                    <div class="input-group input-group-sm">
-                        <span class="input-group-text">{{ CURRENCY_SYMBOL }}</span>
-                        <input type="number" id="discountInput" class="form-control" value="0" min="0" step="1">
-                    </div>
-                </div>
-                <hr>
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <span class="fw-bold h5 mb-0">Total</span>
-                    <span id="summaryGrandTotal" class="fw-bold h4 mb-0 text-primary">{{ CURRENCY_SYMBOL }} 0.00</span>
-                </div>
-                
-                <div class="d-grid gap-2">
-                    <button type="button" class="btn btn-primary btn-lg" id="submitSaleBtn">
-                        <i class="bi bi-check-circle me-2"></i> Complete Sale
-                    </button>
-                    <a href="{% url 'sales:sale_list' %}" class="btn btn-light border btn-sm">Cancel</a>
-                </div>
+            <div class="col-auto">
+              <div id="scannerFeedback" class="small fw-bold" style="min-width:160px;"></div>
             </div>
+          </div>
         </div>
+      </div>
+
+      <!-- ── Line Items ─────────────────────────────────────────────────── -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-white py-3">
+          <h6 class="mb-0 fw-bold">Line Items</h6>
+        </div>
+        <div class="card-body p-0">
+          <table class="table align-middle mb-0" id="itemsTable">
+            <thead class="bg-light">
+              <tr>
+                <th class="ps-4">Product</th>
+                <th width="150px">Stock</th>
+                <th width="160px">Price ({{ CURRENCY_SYMBOL }})</th>
+                <th width="120px">Qty</th>
+                <th width="150px">Subtotal</th>
+                <th width="50px" class="pe-4 text-center"></th>
+              </tr>
+            </thead>
+            <tbody id="itemsBody">
+              <!-- Rows added by JS -->
+            </tbody>
+          </table>
+          <div class="p-3 border-top">
+            <button type="button" class="btn btn-outline-primary btn-sm" id="addRowBtn">
+              <i class="bi bi-plus-lg me-1"></i> Add Product
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── Notes ──────────────────────────────────────────────────────── -->
+      <div class="card shadow-sm border-0">
+        <div class="card-body">
+          <label class="form-label fw-bold small text-uppercase">Sale Notes</label>
+          <textarea id="notes" class="form-control" rows="2" placeholder="Optional notes…"></textarea>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- ── Summary Sidebar ───────────────────────────────────────────────── -->
+  <div class="col-lg-3">
+    <div class="card shadow-sm border-0 mb-4 sticky-top" style="top:20px;">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold">Order Summary</h6>
+      </div>
+      <div class="card-body">
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Subtotal</span>
+          <span id="summarySubtotal" class="fw-bold">{{ CURRENCY_SYMBOL }} 0.00</span>
+        </div>
+        <div class="mb-3">
+          <label class="form-label small text-muted text-uppercase mb-1">Discount Amount</label>
+          <div class="input-group input-group-sm">
+            <span class="input-group-text">{{ CURRENCY_SYMBOL }}</span>
+            <input type="number" id="discountInput" class="form-control" value="0" min="0" step="1">
+          </div>
+        </div>
+        <hr>
+        <div class="d-flex justify-content-between align-items-center mb-4">
+          <span class="fw-bold h5 mb-0">Total</span>
+          <span id="summaryGrandTotal" class="fw-bold h4 mb-0 text-primary">{{ CURRENCY_SYMBOL }} 0.00</span>
+        </div>
+        <div class="d-grid gap-2">
+          <button type="button" class="btn btn-primary btn-lg" id="submitSaleBtn">
+            <i class="bi bi-check-circle me-2"></i> Complete Sale
+          </button>
+          <a href="{% url 'sales:sale_list' %}" class="btn btn-light border btn-sm">Cancel</a>
+        </div>
+      </div>
     </div>
+  </div>
 </div>
 
-<!-- Product Data to be used by JS -->
+<!-- Product data embedded for JS -->
 <script id="productData" type="application/json">
-    [
-        {% for p in products %}
-        {
-            "id": {{ p.id }},
-            "name": "{{ p.name|escapejs }}",
-            "sku": "{{ p.sku|escapejs }}",
-            "price": {{ p.unit_price }},
-            "stock": {{ p.stock_quantity }}
-        }{% if not forloop.last %},{% endif %}
-        {% endfor %}
-    ]
+  [{% for p in products %}{"id":{{ p.id }},"name":"{{ p.name|escapejs }}","sku":"{{ p.sku|escapejs }}","price":{{ p.unit_price }},"stock":{{ p.stock_quantity }}}{% if not forloop.last %},{% endif %}{% endfor %}]
 </script>
-
 {% endblock %}
 
 {% block extra_js %}
 <script>
-document.addEventListener('DOMContentLoaded', function() {
-    const products = JSON.parse(document.getElementById('productData').textContent);
-    const itemsBody = document.getElementById('itemsBody');
-    const addRowBtn = document.getElementById('addRowBtn');
-    const discountInput = document.getElementById('discountInput');
-    const summarySubtotal = document.getElementById('summarySubtotal');
-    const summaryGrandTotal = document.getElementById('summaryGrandTotal');
-    const submitBtn = document.getElementById('submitSaleBtn');
-    
-    // Counter for row IDs
-    let rowCount = 0;
+document.addEventListener('DOMContentLoaded', function () {
+  const CURRENCY = "{{ CURRENCY_SYMBOL }}";
+  const products = JSON.parse(document.getElementById('productData').textContent);
+  const itemsBody = document.getElementById('itemsBody');
+  const addRowBtn  = document.getElementById('addRowBtn');
+  const discountInput = document.getElementById('discountInput');
+  const summarySubtotal   = document.getElementById('summarySubtotal');
+  const summaryGrandTotal = document.getElementById('summaryGrandTotal');
+  const submitBtn = document.getElementById('submitSaleBtn');
+  const barcodeInput = document.getElementById('barcodeInput');
+  const scannerFeedback = document.getElementById('scannerFeedback');
 
-    function createRow() {
-        rowCount++;
-        const rowId = `row-${rowCount}`;
-        const tr = document.createElement('tr');
-        tr.id = rowId;
-        
-        let productOptions = '<option value="">Select Product...</option>';
-        products.forEach(p => {
-            productOptions += `<option value="${p.id}">${p.name} (${p.sku})</option>`;
-        });
+  let rowCount = 0;
 
-        tr.innerHTML = `
-            <td class="ps-4">
-                <select class="form-select border-0 bg-light product-select" data-row="${rowId}">
-                    ${productOptions}
-                </select>
-            </td>
-            <td><span class="stock-display text-muted small">-</span></td>
-            <td><input type="number" class="form-control form-control-sm border-0 bg-light price-input" readonly step="0.01"></td>
-            <td><input type="number" class="form-control form-control-sm border-0 bg-light quantity-input" value="1" min="1"></td>
-            <td class="fw-bold row-subtotal">${CURRENCY_SYMBOL_JS} 0.00</td>
-            <td class="pe-4 text-center">
-                <button type="button" class="btn btn-link text-danger p-0 remove-row" data-row="${rowId}">
-                    <i class="bi bi-x-circle"></i>
-                </button>
-            </td>
-        `;
-        
-        itemsBody.appendChild(tr);
-        setupRowListeners(tr);
-    }
+  /* ── Row Creation ─────────────────────────────────────────────────── */
+  function createRow(preselectedProductId = null) {
+    rowCount++;
+    const rowId = `row-${rowCount}`;
+    const tr = document.createElement('tr');
+    tr.id = rowId;
 
-    const CURRENCY_SYMBOL_JS = "{{ CURRENCY_SYMBOL }}";
-
-    function setupRowListeners(row) {
-        const select = row.querySelector('.product-select');
-        const qtyInput = row.querySelector('.quantity-input');
-        const remover = row.querySelector('.remove-row');
-
-        select.addEventListener('change', function() {
-            const pId = this.value;
-            const product = products.find(p => p.id == pId);
-            
-            if (product) {
-                row.querySelector('.price-input').value = product.price;
-                row.querySelector('.stock-display').textContent = `${product.stock} in stock`;
-                qtyInput.max = product.stock;
-            } else {
-                row.querySelector('.price-input').value = '';
-                row.querySelector('.stock-display').textContent = '-';
-            }
-            updateTotals();
-        });
-
-        qtyInput.addEventListener('input', function() {
-            updateTotals();
-        });
-
-        remover.addEventListener('click', function() {
-            row.remove();
-            updateTotals();
-        });
-    }
-
-    function updateTotals() {
-        let subtotal = 0;
-        const rows = itemsBody.querySelectorAll('tr');
-        
-        rows.forEach(row => {
-            const price = parseFloat(row.querySelector('.price-input').value) || 0;
-            const qty = parseInt(row.querySelector('.quantity-input').value) || 0;
-            const rowTotal = price * qty;
-            row.querySelector('.row-subtotal').textContent = `${CURRENCY_SYMBOL_JS} ${rowTotal.toFixed(2)}`;
-            subtotal += rowTotal;
-        });
-
-        const discount = parseFloat(discountInput.value) || 0;
-        const grandTotal = subtotal - discount;
-
-        summarySubtotal.textContent = `${CURRENCY_SYMBOL_JS} ${subtotal.toFixed(2)}`;
-        summaryGrandTotal.textContent = `${CURRENCY_SYMBOL_JS} ${grandTotal.toFixed(2)}`;
-    }
-
-    addRowBtn.addEventListener('click', createRow);
-    discountInput.addEventListener('input', updateTotals);
-
-    // Initial Row
-    createRow();
-
-    // Form Submission
-    submitBtn.addEventListener('click', function() {
-        const items = [];
-        const rows = itemsBody.querySelectorAll('tr');
-        let isValid = true;
-
-        if (rows.length === 0) {
-            alert("Please add at least one product.");
-            return;
-        }
-
-        rows.forEach(row => {
-            const pId = row.querySelector('.product-select').value;
-            const qty = row.querySelector('.quantity-input').value;
-            
-            if (!pId) {
-                isValid = false;
-                row.querySelector('.product-select').classList.add('is-invalid');
-            } else {
-                row.querySelector('.product-select').classList.remove('is-invalid');
-                items.push({ product_id: pId, quantity: qty });
-            }
-        });
-
-        if (!isValid) {
-            alert("Please select a product for all rows.");
-            return;
-        }
-
-        const saleData = {
-            items: items,
-            discount: parseFloat(discountInput.value) || 0,
-            notes: document.getElementById('notes').value
-        };
-
-        const formData = new FormData();
-        formData.append('sale_data', JSON.stringify(saleData));
-        formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
-
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing...';
-
-        fetch('{% url "sales:sale_new" %}', {
-            method: 'POST',
-            body: formData
-        })
-        .then(response => response.json())
-        .then(data => {
-            if (data.success) {
-                window.location.href = data.redirect_url;
-            } else {
-                alert("Error: " + data.message);
-                submitBtn.disabled = false;
-                submitBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i> Complete Sale';
-            }
-        })
-        .catch(error => {
-            console.error('Error:', error);
-            alert("An error occurred. Please try again.");
-            submitBtn.disabled = false;
-            submitBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i> Complete Sale';
-        });
+    let opts = '<option value="">Select Product…</option>';
+    products.forEach(p => {
+      opts += `<option value="${p.id}" data-sku="${p.sku}">${p.name} (${p.sku})</option>`;
     });
+
+    tr.innerHTML = `
+      <td class="ps-4">
+        <select class="form-select border-0 bg-light product-select" data-row="${rowId}">${opts}</select>
+      </td>
+      <td><span class="stock-display text-muted small">-</span></td>
+      <td><input type="number" class="form-control form-control-sm border-0 bg-light price-input" readonly step="0.01"></td>
+      <td><input type="number" class="form-control form-control-sm border-0 bg-light quantity-input" value="1" min="1"></td>
+      <td class="fw-bold row-subtotal">${CURRENCY} 0.00</td>
+      <td class="pe-4 text-center">
+        <button type="button" class="btn btn-link text-danger p-0 remove-row" data-row="${rowId}">
+          <i class="bi bi-x-circle"></i>
+        </button>
+      </td>`;
+
+    itemsBody.appendChild(tr);
+    setupRowListeners(tr);
+
+    if (preselectedProductId) {
+      const sel = tr.querySelector('.product-select');
+      sel.value = preselectedProductId;
+      sel.dispatchEvent(new Event('change'));
+    }
+    return tr;
+  }
+
+  function setupRowListeners(row) {
+    const sel  = row.querySelector('.product-select');
+    const qty  = row.querySelector('.quantity-input');
+    const rem  = row.querySelector('.remove-row');
+
+    sel.addEventListener('change', function () {
+      const p = products.find(p => p.id == this.value);
+      if (p) {
+        row.querySelector('.price-input').value = p.price;
+        row.querySelector('.stock-display').textContent = `${p.stock} in stock`;
+        qty.max = p.stock;
+      } else {
+        row.querySelector('.price-input').value = '';
+        row.querySelector('.stock-display').textContent = '-';
+      }
+      updateTotals();
+    });
+
+    qty.addEventListener('input', updateTotals);
+    rem.addEventListener('click', () => { row.remove(); updateTotals(); });
+  }
+
+  /* ── Totals ───────────────────────────────────────────────────────── */
+  function updateTotals() {
+    let subtotal = 0;
+    itemsBody.querySelectorAll('tr').forEach(row => {
+      const price = parseFloat(row.querySelector('.price-input').value) || 0;
+      const qty   = parseInt(row.querySelector('.quantity-input').value) || 0;
+      const rowTotal = price * qty;
+      row.querySelector('.row-subtotal').textContent = `${CURRENCY} ${rowTotal.toFixed(2)}`;
+      subtotal += rowTotal;
+    });
+    const discount   = parseFloat(discountInput.value) || 0;
+    const grandTotal = subtotal - discount;
+    summarySubtotal.textContent   = `${CURRENCY} ${subtotal.toFixed(2)}`;
+    summaryGrandTotal.textContent = `${CURRENCY} ${grandTotal.toFixed(2)}`;
+  }
+
+  /* ── Barcode / SKU Scanner ────────────────────────────────────────── */
+  let scanBuffer = '';
+  let scanTimer  = null;
+  const SCAN_SPEED_MS = 80;  // typical USB scanner fires chars < 80ms apart
+
+  barcodeInput.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const query = this.value.trim();
+      if (query) processScan(query);
+      this.value = '';
+      return;
+    }
+  });
+
+  // Auto-detect scanner (rapid successive keystrokes)
+  barcodeInput.addEventListener('input', function () {
+    clearTimeout(scanTimer);
+    scanTimer = setTimeout(() => {
+      const query = this.value.trim();
+      if (query.length >= 3) {
+        processScan(query);
+        this.value = '';
+      }
+    }, SCAN_SPEED_MS * 3);
+  });
+
+  function processScan(query) {
+    // Match by SKU (exact, case-insensitive) then by name (contains)
+    let product = products.find(p => p.sku.toLowerCase() === query.toLowerCase());
+    if (!product) {
+      product = products.find(p => p.name.toLowerCase().includes(query.toLowerCase()));
+    }
+
+    if (!product) {
+      scannerFeedback.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>Not found: <em>${query}</em></span>`;
+      return;
+    }
+
+    // Check if product already has a row — if so, just increment qty
+    let found = false;
+    itemsBody.querySelectorAll('tr').forEach(row => {
+      const sel = row.querySelector('.product-select');
+      if (sel && sel.value == product.id) {
+        const qtyInput = row.querySelector('.quantity-input');
+        const newQty = parseInt(qtyInput.value) + 1;
+        if (newQty <= product.stock) {
+          qtyInput.value = newQty;
+          updateTotals();
+          row.classList.add('table-primary');
+          setTimeout(() => row.classList.remove('table-primary'), 800);
+        } else {
+          scannerFeedback.innerHTML = `<span class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Max stock reached</span>`;
+        }
+        found = true;
+      }
+    });
+
+    if (!found) {
+      createRow(product.id);
+    }
+
+    scannerFeedback.innerHTML = `<span class="text-success"><i class="bi bi-check-circle me-1"></i>${product.name}</span>`;
+    setTimeout(() => { scannerFeedback.innerHTML = ''; }, 2000);
+  }
+
+  /* ── Event Bindings ──────────────────────────────────────────────── */
+  addRowBtn.addEventListener('click', () => createRow());
+  discountInput.addEventListener('input', updateTotals);
+  createRow();  // initial empty row
+
+  /* ── Form Submission ─────────────────────────────────────────────── */
+  submitBtn.addEventListener('click', function () {
+    const items = [];
+    let isValid = true;
+
+    if (!itemsBody.querySelectorAll('tr').length) {
+      alert('Please add at least one product.');
+      return;
+    }
+
+    itemsBody.querySelectorAll('tr').forEach(row => {
+      const pId = row.querySelector('.product-select').value;
+      const qty  = row.querySelector('.quantity-input').value;
+      if (!pId) {
+        isValid = false;
+        row.querySelector('.product-select').classList.add('is-invalid');
+      } else {
+        row.querySelector('.product-select').classList.remove('is-invalid');
+        items.push({ product_id: pId, quantity: qty });
+      }
+    });
+
+    if (!isValid) { alert('Please select a product for all rows.'); return; }
+
+    const saleData = {
+      items,
+      discount: parseFloat(discountInput.value) || 0,
+      notes: document.getElementById('notes').value,
+    };
+
+    const formData = new FormData();
+    formData.append('sale_data', JSON.stringify(saleData));
+    formData.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Processing…';
+
+    fetch('{% url "sales:sale_new" %}', { method: 'POST', body: formData })
+      .then(r => r.json())
+      .then(data => {
+        if (data.success) {
+          window.location.href = data.redirect_url;
+        } else {
+          alert('Error: ' + data.message);
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Complete Sale';
+        }
+      })
+      .catch(() => {
+        alert('An error occurred. Please try again.');
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = '<i class="bi bi-check-circle me-2"></i>Complete Sale';
+      });
+  });
 });
 </script>
 {% endblock %}

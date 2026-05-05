@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% block title %}Profitability Report | RSA Analytics{% endblock %}
+{% block page_title %}Profitability Report{% endblock %}
+
+{% block content %}
+<!-- Summary Cards -->
+<div class="row g-4 mb-4">
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #10b981 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Avg Margin</div>
+        <div class="fw-bold fs-3 text-success">{{ avg_margin }}%</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #10b981 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">High Margin (&ge;40%)</div>
+        <div class="fw-bold fs-3 text-success">{{ high_count }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #f59e0b !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Medium Margin</div>
+        <div class="fw-bold fs-3 text-warning">{{ medium_count }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #ef4444 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Low Margin (&lt;20%)</div>
+        <div class="fw-bold fs-3 text-danger">{{ low_count }}</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Profitability Table -->
+  <div class="col-lg-8">
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-currency-dollar me-2 text-success"></i>Product Profitability Breakdown</h6>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-hover align-middle mb-0" id="profitTable">
+            <thead class="bg-light">
+              <tr>
+                <th class="ps-4">Product</th>
+                <th>Category</th>
+                <th>Cost Price</th>
+                <th>Sale Price</th>
+                <th>Profit/Unit</th>
+                <th>Margin</th>
+                <th class="pe-4">30d Profit</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in report %}
+              <tr>
+                <td class="ps-4">
+                  <div class="fw-bold small">{{ row.product.name }}</div>
+                  <small class="text-muted font-monospace">{{ row.product.sku }}</small>
+                </td>
+                <td class="small text-muted">{{ row.product.category }}</td>
+                <td class="small">{{ CURRENCY_SYMBOL }} {{ row.product.cost_price|floatformat:2 }}</td>
+                <td class="small">{{ CURRENCY_SYMBOL }} {{ row.product.unit_price|floatformat:2 }}</td>
+                <td class="fw-bold small text-success">{{ CURRENCY_SYMBOL }} {{ row.profit_per_unit|floatformat:2 }}</td>
+                <td>
+                  <span class="badge bg-{{ row.badge }}{% if row.badge == 'warning' %} text-dark{% endif %} rounded-pill px-3">
+                    {{ row.margin }}%
+                  </span>
+                </td>
+                <td class="pe-4 fw-bold small">
+                  {{ CURRENCY_SYMBOL }} {{ row.total_profit_30d|floatformat:2 }}
+                  <div class="text-muted fw-normal" style="font-size:.7rem">{{ row.units_sold_30d }} units</div>
+                </td>
+              </tr>
+              {% empty %}
+              <tr><td colspan="7" class="text-center py-5 text-muted">No products found.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Margin Distribution Chart -->
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold">Margin Distribution</h6>
+      </div>
+      <div class="card-body d-flex align-items-center justify-content-center">
+        <canvas id="marginChart" style="max-width:280px;"></canvas>
+      </div>
+      <div class="card-footer bg-white text-center">
+        <small class="text-muted">30-day combined profit: <strong>{{ CURRENCY_SYMBOL }} {{ total_profit_30d|floatformat:2 }}</strong></small>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+new Chart(document.getElementById('marginChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['High (≥40%)', 'Medium (20–40%)', 'Low (<20%)'],
+    datasets: [{
+      data: [{{ high_count }}, {{ medium_count }}, {{ low_count }}],
+      backgroundColor: ['#10b981','#f59e0b','#ef4444'],
+      borderWidth: 0,
+    }]
+  },
+  options: {
+    cutout: '65%',
+    plugins: {
+      legend: { position: 'bottom' }
+    }
+  }
+});
+</script>
+{% endblock %}

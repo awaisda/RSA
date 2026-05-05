@@ -1,0 +1,132 @@
+{% extends 'base.html' %}
+{% block title %}Revenue Trend | RSA Analytics{% endblock %}
+{% block page_title %}Revenue Trend{% endblock %}
+
+{% block extra_css %}
+<style>
+.growth-positive { color: #10b981; }
+.growth-negative { color: #ef4444; }
+.stat-card { border-radius: 12px; transition: transform .2s; }
+.stat-card:hover { transform: translateY(-3px); }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- KPI Cards -->
+<div class="row g-4 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm stat-card h-100" style="border-left:5px solid #6366f1 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">12-Month Total Revenue</div>
+        <div class="fw-bold fs-3">{{ CURRENCY_SYMBOL }} {{ total_revenue|floatformat:2 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm stat-card h-100" style="border-left:5px solid #0ea5e9 !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Avg Monthly Revenue</div>
+        <div class="fw-bold fs-3">{{ CURRENCY_SYMBOL }} {{ avg_monthly|floatformat:2 }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm stat-card h-100" style="border-left:5px solid {% if mom_growth >= 0 %}#10b981{% else %}#ef4444{% endif %} !important;">
+      <div class="card-body">
+        <div class="text-muted small text-uppercase mb-1">Month-over-Month Growth</div>
+        <div class="fw-bold fs-3 {% if mom_growth >= 0 %}growth-positive{% else %}growth-negative{% endif %}">
+          {% if mom_growth >= 0 %}▲{% else %}▼{% endif %} {{ mom_growth|floatformat:1 }}%
+        </div>
+        <div class="small text-muted">vs last month</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Revenue Chart -->
+<div class="card border-0 shadow-sm mb-4">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-graph-up-arrow me-2 text-primary"></i>Monthly Revenue (Last 12 Months)</h6>
+  </div>
+  <div class="card-body">
+    <canvas id="revenueChart" height="100"></canvas>
+  </div>
+</div>
+
+<!-- MoM Growth Chart -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-bar-chart-line me-2 text-success"></i>Month-over-Month Growth %</h6>
+  </div>
+  <div class="card-body">
+    <canvas id="growthChart" height="80"></canvas>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+const labels  = {{ chart_labels|safe }};
+const revenues = {{ chart_revenues|safe }};
+const growth  = {{ chart_growth|safe }};
+const currency = "{{ CURRENCY_SYMBOL }}";
+
+// Revenue Line Chart
+new Chart(document.getElementById('revenueChart'), {
+  type: 'line',
+  data: {
+    labels,
+    datasets: [{
+      label: 'Revenue',
+      data: revenues,
+      borderColor: '#6366f1',
+      backgroundColor: 'rgba(99,102,241,0.08)',
+      tension: 0.4,
+      fill: true,
+      pointBackgroundColor: '#6366f1',
+      pointRadius: 5,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        callbacks: {
+          label: ctx => ` ${currency} ${ctx.parsed.y.toLocaleString('en-US', {minimumFractionDigits:2})}`
+        }
+      }
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: { callback: v => `${currency} ${v.toLocaleString()}` }
+      }
+    }
+  }
+});
+
+// Growth Bar Chart
+new Chart(document.getElementById('growthChart'), {
+  type: 'bar',
+  data: {
+    labels,
+    datasets: [{
+      label: 'MoM Growth %',
+      data: growth,
+      backgroundColor: growth.map(v => v >= 0 ? 'rgba(16,185,129,0.7)' : 'rgba(239,68,68,0.7)'),
+      borderRadius: 6,
+    }]
+  },
+  options: {
+    responsive: true,
+    plugins: {
+      legend: { display: false },
+      tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y}%` } }
+    },
+    scales: { y: { ticks: { callback: v => `${v}%` } } }
+  }
+});
+</script>
+{% endblock %}

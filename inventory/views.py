@@ -59,13 +59,17 @@ class ProductListView(LoginRequiredMixin, ListView):
     paginate_by = 25
 
     def get_queryset(self):
+        from django.db.models import F
         queryset = Product.objects.all().select_related('category')
-        
-        # Search
-        search = self.request.GET.get('search')
+
+        # Smart Search: name, SKU, category name, or description
+        search = self.request.GET.get('search', '').strip()
         if search:
             queryset = queryset.filter(
-                Q(name__icontains=search) | Q(sku__icontains=search)
+                Q(name__icontains=search) |
+                Q(sku__icontains=search) |
+                Q(category__name__icontains=search) |
+                Q(description__icontains=search)
             )
         
         # Category Filter
@@ -76,7 +80,7 @@ class ProductListView(LoginRequiredMixin, ListView):
         # Stock Status Filter
         status = self.request.GET.get('status')
         if status == 'low':
-            queryset = queryset.filter(stock_quantity__lte=models.F('low_stock_threshold'), stock_quantity__gt=0)
+            queryset = queryset.filter(stock_quantity__lte=F('low_stock_threshold'), stock_quantity__gt=0)
         elif status == 'out':
             queryset = queryset.filter(stock_quantity=0)
             
@@ -85,6 +89,7 @@ class ProductListView(LoginRequiredMixin, ListView):
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         context['categories'] = Category.objects.all()
+        context['search_query'] = self.request.GET.get('search', '')
         return context
 
 class ProductDetailView(LoginRequiredMixin, DetailView):
@@ -125,8 +130,6 @@ class ProductDeleteView(LoginRequiredMixin, DeleteView):
 
     def delete(self, request, *args, **kwargs):
         product = self.get_object()
-        # Soft delete instead of real delete if it has sales (but requirements say soft-delete with modal)
-        # Actually Section 5.2 says set is_active=False
         product.is_active = False
         product.save()
         messages.success(request, f"Product {product.name} deactivated successfully.")
@@ -169,3 +172,23 @@ class LowStockListView(LoginRequiredMixin, ListView):
     def get_queryset(self):
         from django.db.models import F
         return Product.objects.filter(stock_quantity__lte=F('low_stock_threshold'), is_active=True)
+
+# --- AI Restock Engine ---
+
+class RestockEngineView(LoginRequiredMixin, ListView):
+    model = Product
+    template_name = 'inventory/restock_engine.html'
+    context_object_name = 'restock_report'
+
+    def get_queryset(self):
+        return []  # overridden via get_context_data
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        from .ai_engine import get_restock_report
+        report = get_restock_report(days=30)
+        context['restock_report'] = report
+        context['critical_count'] = sum(1 for r in report if r['urgency'] == 'critical')
+        context['low_count'] = sum(1 for r in report if r['urgency'] == 'low')
+        context['ok_count'] = sum(1 for r in report if r['urgency'] == 'ok')
+        return context

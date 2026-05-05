@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}AI Restock Engine | RSA Retail{% endblock %}
+{% block page_title %}AI Restock Engine{% endblock %}
+
+{% block content %}
+<!-- Summary Cards -->
+<div class="row g-4 mb-4">
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #ef4444 !important;">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:52px;height:52px;background:rgba(239,68,68,.1);">
+          <i class="bi bi-exclamation-triangle-fill text-danger fs-4"></i>
+        </div>
+        <div>
+          <div class="text-muted small text-uppercase">Critical (&le;7 days)</div>
+          <div class="fw-bold fs-2 text-danger">{{ critical_count }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #f59e0b !important;">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:52px;height:52px;background:rgba(245,158,11,.1);">
+          <i class="bi bi-exclamation-circle-fill text-warning fs-4"></i>
+        </div>
+        <div>
+          <div class="text-muted small text-uppercase">Low (8–14 days)</div>
+          <div class="fw-bold fs-2 text-warning">{{ low_count }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-4">
+    <div class="card border-0 shadow-sm h-100" style="border-left:5px solid #10b981 !important;">
+      <div class="card-body d-flex align-items-center gap-3">
+        <div class="rounded-circle d-flex align-items-center justify-content-center" style="width:52px;height:52px;background:rgba(16,185,129,.1);">
+          <i class="bi bi-check-circle-fill text-success fs-4"></i>
+        </div>
+        <div>
+          <div class="text-muted small text-uppercase">OK (&gt;14 days)</div>
+          <div class="fw-bold fs-2 text-success">{{ ok_count }}</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Restock Table -->
+<div class="card border-0 shadow-sm">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-robot me-2 text-primary"></i>30-Day Demand Forecast & Restock Recommendations</h6>
+    <span class="badge bg-light text-muted border">Based on rolling 30-day sales velocity</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0">
+        <thead class="bg-light">
+          <tr>
+            <th class="ps-4">Product</th>
+            <th>Category</th>
+            <th>Stock</th>
+            <th>Velocity<br><small class="text-muted fw-normal">units/day</small></th>
+            <th>Days Left</th>
+            <th>Forecast<br><small class="text-muted fw-normal">30-day demand</small></th>
+            <th>Restock Qty</th>
+            <th class="pe-4 text-center">Urgency</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in restock_report %}
+          <tr class="{% if row.urgency == 'critical' %}table-danger{% elif row.urgency == 'low' %}table-warning{% endif %}">
+            <td class="ps-4">
+              <div class="fw-bold small">{{ row.product.name }}</div>
+              <small class="text-muted font-monospace">{{ row.product.sku }}</small>
+            </td>
+            <td class="small text-muted">{{ row.product.category }}</td>
+            <td class="fw-bold">{{ row.current_stock }}</td>
+            <td class="small">
+              {% if row.velocity_per_day == 0 %}
+                <span class="text-muted">No sales</span>
+              {% else %}
+                {{ row.velocity_per_day }}
+              {% endif %}
+            </td>
+            <td>
+              {% if row.days_of_stock == None or row.days_of_stock > 9999 %}
+                <span class="text-muted">∞</span>
+              {% else %}
+                <span class="fw-bold {% if row.urgency == 'critical' %}text-danger{% elif row.urgency == 'low' %}text-warning{% else %}text-success{% endif %}">
+                  {{ row.days_of_stock }}d
+                </span>
+              {% endif %}
+            </td>
+            <td>{{ row.projected_demand }}</td>
+            <td>
+              {% if row.restock_needed > 0 %}
+                <span class="fw-bold text-primary">+{{ row.restock_needed }}</span>
+              {% else %}
+                <span class="text-muted">—</span>
+              {% endif %}
+            </td>
+            <td class="pe-4 text-center">
+              {% if row.urgency == 'critical' %}
+                <span class="badge bg-danger">🔴 Critical</span>
+              {% elif row.urgency == 'low' %}
+                <span class="badge bg-warning text-dark">🟡 Low</span>
+              {% else %}
+                <span class="badge bg-success">🟢 OK</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="8" class="text-center py-5 text-muted">No active products found.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

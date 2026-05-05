@@ -1,0 +1,30 @@
+{% comment %}
+Reusable insight card partial.
+Expects: card dict with keys: title, summary, detail, severity, link, icon
+{% endcomment %}
+<div class="insight-card sev-{{ card.severity }} p-3 h-100">
+  <div class="d-flex justify-content-between align-items-start mb-2">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi {{ card.icon }} fs-5 text-secondary"></i>
+      <span class="fw-bold small">{{ card.title }}</span>
+    </div>
+    <span class="badge badge-sev-{{ card.severity }} ms-2" style="white-space:nowrap;font-size:.65rem;">
+      {% if card.severity == 'success' %}OK
+      {% elif card.severity == 'warning' %}Warning
+      {% elif card.severity == 'critical' %}Critical
+      {% else %}Info{% endif %}
+    </span>
+  </div>
+
+  <p class="small mb-2 text-secondary lh-sm">{{ card.summary }}</p>
+
+  {% if card.detail %}
+    <p class="small text-muted mb-2" style="font-size:.75rem;">{{ card.detail }}</p>
+  {% endif %}
+
+  {% if card.link %}
+    <a href="{{ card.link }}" class="small fw-semibold text-decoration-none" style="font-size:.75rem;">
+      View details <i class="bi bi-arrow-right"></i>
+    </a>
+  {% endif %}
+</div>

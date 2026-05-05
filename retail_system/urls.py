@@ -5,14 +5,16 @@ from django.conf.urls.static import static
 from django.shortcuts import redirect
 
 urlpatterns = [
-    path('admin/', admin.path_exclude if hasattr(admin, 'path_exclude') else admin.site.urls),
+    path('admin/', admin.site.urls),
     path('accounts/', include('accounts.urls')),
     path('inventory/', include('inventory.urls')),
     path('sales/', include('sales.urls')),
     path('dashboard/', include('dashboard.urls')),
     path('reports/', include('reports.urls')),
+    path('analytics/', include('analytics.urls')),
+    path('api/v1/', include('api.urls')),
     path('', lambda r: redirect('dashboard:home')),
-    path('login/', include('django.contrib.auth.urls')), # This will look for templates in registration/
+    path('login/', include('django.contrib.auth.urls')),
 ]
 
 if settings.DEBUG:

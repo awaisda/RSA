@@ -3,14 +3,14 @@
         <h4 class="mb-0 text-white"><i class="bi bi-box-seam me-2"></i>RSA Retail</h4>
         <small class="text-white-50">Inventory System</small>
     </div>
-    
+
     <div class="mt-4">
         <a href="{% url 'dashboard:home' %}" class="nav-link {% if request.resolver_match.app_name == 'dashboard' %}active{% endif %}">
             <i class="bi bi-speedometer2"></i> Dashboard
         </a>
-        
-        <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Inventory</div>
-        <a href="{% url 'inventory:product_list' %}" class="nav-link {% if request.resolver_match.app_name == 'inventory' and 'categories' not in request.path %}active{% endif %}">
+
+        <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Inventory</div>
+        <a href="{% url 'inventory:product_list' %}" class="nav-link {% if request.resolver_match.app_name == 'inventory' and 'categories' not in request.path and 'restock' not in request.path %}active{% endif %}">
             <i class="bi bi-tag"></i> Products
         </a>
         <a href="{% url 'inventory:category_list' %}" class="nav-link {% if 'categories' in request.path %}active{% endif %}">
@@ -25,16 +25,19 @@
                 <span class="badge rounded-pill bg-danger">{{ low_stock_count }}</span>
             {% endif %}
         </a>
+        <a href="{% url 'inventory:restock_engine' %}" class="nav-link {% if 'restock-engine' in request.path %}active{% endif %}">
+            <i class="bi bi-robot"></i> AI Restock Engine
+        </a>
 
-        <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Transactions</div>
-        <a href="{% url 'sales:sale_list' %}" class="nav-link {% if request.resolver_match.app_name == 'sales' %}active{% endif %}">
+        <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Transactions</div>
+        <a href="{% url 'sales:sale_list' %}" class="nav-link {% if request.resolver_match.app_name == 'sales' and request.resolver_match.url_name != 'sale_new' %}active{% endif %}">
             <i class="bi bi-cart"></i> Sales History
         </a>
         <a href="{% url 'sales:sale_new' %}" class="nav-link {% if request.resolver_match.url_name == 'sale_new' %}active{% endif %}">
-            <i class="bi bi-plus-circle"></i> New Sale
+            <i class="bi bi-upc-scan"></i> New Sale (POS)
         </a>
 
-        <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Reporting</div>
+        <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Reports</div>
         <a href="{% url 'reports:sales_report' %}" class="nav-link {% if 'reports/sales' in request.path %}active{% endif %}">
             <i class="bi bi-file-earmark-text"></i> Sales Report
         </a>
@@ -42,8 +45,24 @@
             <i class="bi bi-boxes"></i> Inventory Report
         </a>
 
+        <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Analytics</div>
+        <a href="{% url 'analytics:revenue_trend' %}" class="nav-link {% if 'revenue-trend' in request.path %}active{% endif %}">
+            <i class="bi bi-graph-up-arrow"></i> Revenue Trend
+        </a>
+        <a href="{% url 'analytics:profitability' %}" class="nav-link {% if 'profitability' in request.path %}active{% endif %}">
+            <i class="bi bi-currency-dollar"></i> Profitability
+        </a>
+        <a href="{% url 'analytics:sales_patterns' %}" class="nav-link {% if 'sales-patterns' in request.path %}active{% endif %}">
+            <i class="bi bi-grid-3x3"></i> Sales Patterns
+        </a>
+
+        <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Developer</div>
+        <a href="/api/v1/" class="nav-link {% if 'api/v1' in request.path %}active{% endif %}" target="_blank">
+            <i class="bi bi-braces"></i> REST API
+        </a>
+
         {% if user.profile.role == 'admin' %}
-            <div class="px-4 py-2 text-uppercase font-size-xs text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">System</div>
+            <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">System</div>
             <a href="{% url 'accounts:user_list' %}" class="nav-link {% if request.resolver_match.app_name == 'accounts' %}active{% endif %}">
                 <i class="bi bi-people"></i> User Management
             </a>

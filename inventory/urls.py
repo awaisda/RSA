@@ -21,4 +21,7 @@ urlpatterns = [
     # Adjustments & Low Stock
     path('stock-adjustments/', views.StockAdjustmentListView.as_view(), name='adjustment_list'),
     path('low-stock/', views.LowStockListView.as_view(), name='low_stock'),
+
+    # AI Restock Engine
+    path('restock-engine/', views.RestockEngineView.as_view(), name='restock_engine'),
 ]

@@ -20,16 +20,21 @@ class SaleListView(LoginRequiredMixin, ListView):
     
     def get_queryset(self):
         queryset = SaleTransaction.objects.all().prefetch_related('items').order_by('-created_at')
-        
-        # Filters
-        search = self.request.GET.get('search')
+
+        # Smart Search: transaction ID, product name, or recorded-by username
+        search = self.request.GET.get('search', '').strip()
         if search:
-            queryset = queryset.filter(transaction_id__icontains=search)
-            
+            queryset = queryset.filter(
+                Q(transaction_id__icontains=search) |
+                Q(items__product__name__icontains=search) |
+                Q(items__product__sku__icontains=search) |
+                Q(recorded_by__username__icontains=search)
+            ).distinct()
+
         status = self.request.GET.get('status')
         if status:
             queryset = queryset.filter(status=status)
-            
+
         return queryset
 
 class SaleDetailView(LoginRequiredMixin, DetailView):
