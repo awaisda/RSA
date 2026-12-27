@@ -7,7 +7,17 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.http import JsonResponse
 from inventory.models import Product, Category
 from sales.models import SaleTransaction, SaleItem
+from accounts.models import is_admin
 import json
+
+
+def _scoped_completed(request):
+    """Completed sales scoped by role: managers only see their own."""
+    from accounts.models import is_admin
+    qs = SaleTransaction.objects.filter(status='completed')
+    if not is_admin(request.user):
+        qs = qs.filter(recorded_by=request.user)
+    return qs
 
 
 class RevenueTrendView(LoginRequiredMixin, TemplateView):
@@ -39,8 +49,7 @@ class RevenueTrendView(LoginRequiredMixin, TemplateView):
             else:
                 month_end = month_start.replace(month=month_start.month + 1, day=1)
 
-            txns = SaleTransaction.objects.filter(
-                status='completed',
+            txns = _scoped_completed(self.request).filter(
                 sale_date__gte=month_start,
                 sale_date__lt=month_end,
             ).prefetch_related('items')
@@ -106,10 +115,14 @@ class ProfitabilityReportView(LoginRequiredMixin, TemplateView):
 
             # Units sold last 30 days
             since = timezone.now().date() - timedelta(days=30)
-            units_sold = SaleItem.objects.filter(
-                product=p,
+            units_filter = SaleItem.objects.filter(
                 transaction__sale_date__gte=since,
                 transaction__status='completed'
+            )
+            if not is_admin(self.request):
+                units_filter = units_filter.filter(transaction__recorded_by=self.request.user)
+            units_sold = units_filter.filter(
+                product=p
             ).aggregate(total=Sum('quantity'))['total'] or 0
 
             profit_per_unit = float(p.unit_price - p.cost_price)
@@ -153,8 +166,7 @@ class SalesPatternsView(LoginRequiredMixin, TemplateView):
         context = super().get_context_data(**kwargs)
         since = timezone.now().date() - timedelta(days=30)
 
-        completed_txns = SaleTransaction.objects.filter(
-            status='completed',
+        completed_txns = _scoped_completed(self.request).filter(
             sale_date__gte=since,
         ).prefetch_related('items__product__category')
 

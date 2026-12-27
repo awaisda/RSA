@@ -10,21 +10,34 @@
             <div class="col-md-9">
                 <form method="get" class="row g-3">
                     <div class="col-md-5">
-                        <input type="text" name="search" class="form-control" placeholder="Search Transaction ID..." value="{{ request.GET.search }}">
+                        <input type="text" name="search" class="form-control" placeholder="Search Invoice #, TXN ID, product, customer…" value="{{ request.GET.search }}">
                     </div>
                     <div class="col-md-3">
                         <select name="status" class="form-select">
                             <option value="">All Statuses</option>
                             <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>Completed</option>
+                            <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>Pending Approval</option>
+                            <option value="rejected" {% if request.GET.status == 'rejected' %}selected{% endif %}>Rejected</option>
                             <option value="refunded" {% if request.GET.status == 'refunded' %}selected{% endif %}>Refunded</option>
                         </select>
                     </div>
                     <div class="col-md-2">
                         <button type="submit" class="btn btn-primary w-100">Filter</button>
                     </div>
+                    {% if is_admin_user %}
+                        <div class="col-md-2">
+                            <a href="{% url 'sales:approval_list' %}" class="btn btn-outline-warning w-100 text-nowrap">
+                                <i class="bi bi-hourglass-split me-1"></i>Approvals
+                                {% if pending_count %}<span class="badge bg-danger ms-1">{{ pending_count }}</span>{% endif %}
+                            </a>
+                        </div>
+                    {% endif %}
                 </form>
             </div>
             <div class="col-md-3 text-md-end mt-3 mt-md-0">
+                <a href="{% url 'sales:customer_list' %}" class="btn btn-outline-secondary me-2">
+                    <i class="bi bi-people me-1"></i>Customers
+                </a>
                 <a href="{% url 'sales:sale_new' %}" class="btn btn-primary">
                     <i class="bi bi-cart-plus me-2"></i>New Sale
                 </a>
@@ -39,10 +52,11 @@
             <table class="table table-hover align-middle mb-0">
                 <thead>
                     <tr>
-                        <th class="ps-4">Transaction ID</th>
+                        <th class="ps-4">Invoice #</th>
                         <th>Date</th>
+                        <th>Customer</th>
                         <th>Items</th>
-                        <th>Total Revenue</th>
+                        <th>Payable</th>
                         <th>Recorded By</th>
                         <th>Status</th>
                         <th class="text-end pe-4">Actions</th>
@@ -51,32 +65,46 @@
                 <tbody>
                     {% for sale in sales %}
                         <tr>
-                            <td class="ps-4 fw-bold text-primary">{{ sale.transaction_id }}</td>
+                            <td class="ps-4">
+                                <div class="fw-bold text-primary">{{ sale.invoice_number }}</div>
+                                <small class="text-muted">{{ sale.transaction_id }}</small>
+                            </td>
                             <td>{{ sale.sale_date|date:"d M Y" }}</td>
+                            <td>{{ sale.customer.name|default:"Walk-in" }}</td>
                             <td>{{ sale.items.count }} items</td>
-                            <td class="fw-bold">{{ CURRENCY_SYMBOL }} {{ sale.total_revenue|floatformat:2 }}</td>
-                            <td>{{ sale.recorded_by.username }}</td>
+                            <td class="fw-bold">{{ CURRENCY_SYMBOL }} {{ sale.final_payable|floatformat:2 }}</td>
+                            <td>
+                                {{ sale.recorded_by.username }}
+                                {% if is_admin_user %}<small class="text-muted d-block">{% if sale.approved_by %}✓ approved by {{ sale.approved_by.username }}{% endif %}</small>{% endif %}
+                            </td>
                             <td>
                                 {% if sale.status == 'completed' %}
                                     <span class="badge bg-success rounded-pill">Completed</span>
                                 {% elif sale.status == 'refunded' %}
                                     <span class="badge bg-danger rounded-pill">Refunded</span>
+                                {% elif sale.status == 'pending' %}
+                                    <span class="badge bg-warning text-dark rounded-pill"><i class="bi bi-hourglass me-1"></i>Awaiting Approval</span>
                                 {% else %}
-                                    <span class="badge bg-warning rounded-pill">Pending</span>
+                                    <span class="badge bg-secondary rounded-pill">Rejected</span>
                                 {% endif %}
                             </td>
                             <td class="text-end pe-4">
                                 <a href="{% url 'sales:sale_detail' sale.id %}" class="btn btn-sm btn-light border" title="View Detail">
                                     <i class="bi bi-eye"></i>
                                 </a>
-                                <a href="{% url 'sales:sale_receipt' sale.id %}" class="btn btn-sm btn-light border mx-1" title="Print Receipt">
-                                    <i class="bi bi-printer"></i>
-                                </a>
+                                {% if sale.status == 'completed' %}
+                                    <a href="{% url 'sales:sale_receipt' sale.id %}" class="btn btn-sm btn-light border mx-1" title="Print Receipt">
+                                        <i class="bi bi-printer"></i>
+                                    </a>
+                                    <a href="{% url 'sales:sale_invoice_pdf' sale.id %}" class="btn btn-sm btn-light border" title="Invoice PDF">
+                                        <i class="bi bi-file-earmark-pdf text-danger"></i>
+                                    </a>
+                                {% endif %}
                             </td>
                         </tr>
                     {% empty %}
                         <tr>
-                            <td colspan="7" class="text-center py-5 text-muted">No sales transactions found.</td>
+                            <td colspan="8" class="text-center py-5 text-muted">No sales transactions found.</td>
                         </tr>
                     {% endfor %}
                 </tbody>

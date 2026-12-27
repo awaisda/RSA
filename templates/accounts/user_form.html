@@ -1,59 +1,135 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}{% if object %}Edit{% else %}Create{% endif %} User | RSA Retail{% endblock %}
-{% block page_title %}{% if object %}Edit User: {{ object.username }}{% else %}Create New User{% endif %}{% endblock %}
+{% block title %}{% if profile_obj %}Edit {{ profile_obj.user.username }}{% else %}Create User{% endif %} | RSA Retail{% endblock %}
+{% block page_title %}{% if profile_obj %}Edit User — {{ profile_obj.user.username }}{% else %}Create New User{% endif %}{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-6">
-        <div class="card shadow-sm border-0">
-            <div class="card-body p-4">
-                <form method="post">
+    <div class="col-lg-8">
+        <div class="card shadow-sm border-0 mb-4">
+            <div class="card-header bg-white py-3">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-person-gear me-2"></i>Account Details</h6>
+            </div>
+            <div class="card-body">
+                {% if profile_obj %}
+                    <div class="alert alert-light border small mb-3">
+                        <i class="bi bi-hash"></i> Permanent Account ID:
+                        <code class="mx-1">{{ profile_obj.account_id }}</code>
+                        <span class="text-muted">(created {{ profile_obj.created_at|date:"d M Y" }})</span>
+                    </div>
+                {% endif %}
+
+                {% if csrf_failure or form_errors %}
+                    <div class="alert alert-danger">Please correct the highlighted fields.</div>
+                {% endif %}
+
+                <form method="post" novalidate>
                     {% csrf_token %}
-                    <div class="row">
-                        <div class="col-md-{% if not object %}6{% else %}12{% endif %}">
-                            {{ form.username|as_crispy_field }}
-                        </div>
-                        {% if not object %}
+                    <div class="row g-3">
                         <div class="col-md-6">
-                            {{ form.password|as_crispy_field }}
-                        </div>
-                        {% endif %}
-                    </div>
-                    
-                    <div class="row">
-                        <div class="col-md-6">
-                            {{ form.first_name|as_crispy_field }}
+                            <label class="form-label small fw-bold">Username <span class="text-danger">*</span></label>
+                            <input type="text" name="username" class="form-control" required
+                                   value="{% if profile_obj %}{{ profile_obj.user.username }}{% endif %}">
                         </div>
                         <div class="col-md-6">
-                            {{ form.last_name|as_crispy_field }}
+                            <label class="form-label small fw-bold">Email</label>
+                            <input type="email" name="email" class="form-control"
+                                   value="{% if profile_obj %}{{ profile_obj.user.email }}{% endif %}"
+                                   placeholder="manager@gmail.com">
+                            <small class="text-muted">Needed for Gmail password recovery.</small>
                         </div>
-                    </div>
-                    
-                    {{ form.email|as_crispy_field }}
-                    
-                    <div class="row border-top pt-3 mt-3">
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Assign Role</label>
-                            <select name="role" class="form-select">
-                                <option value="manager" {% if object.profile.role == 'manager' %}selected{% endif %}>Sales Manager</option>
-                                <option value="admin" {% if object.profile.role == 'admin' %}selected{% endif %}>Administrator</option>
+                            <label class="form-label small fw-bold">First Name</label>
+                            <input type="text" name="first_name" class="form-control"
+                                   value="{% if profile_obj %}{{ profile_obj.user.first_name }}{% endif %}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Last Name</label>
+                            <input type="text" name="last_name" class="form-control"
+                                   value="{% if profile_obj %}{{ profile_obj.user.last_name }}{% endif %}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Phone</label>
+                            <input type="text" name="phone" class="form-control"
+                                   value="{% if profile_obj %}{{ profile_obj.phone }}{% endif %}">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Role</label>
+                            <select name="role" class="form-select" {% if profile_obj and profile_obj.user.id == primary_admin_id %}disabled{% endif %}>
+                                <option value="manager" {% if profile_obj and profile_obj.role == 'manager' %}selected{% endif %}>Sales Manager</option>
+                                <option value="admin" {% if profile_obj and profile_obj.role == 'admin' %}selected{% endif %}>Administrator</option>
                             </select>
                         </div>
                         <div class="col-md-6">
-                            <label class="form-label fw-bold">Phone Number</label>
-                            <input type="text" name="phone" class="form-control" value="{{ object.profile.phone }}">
+                            <label class="form-label small fw-bold">Password
+                                {% if profile_obj %}<span class="text-muted fw-normal">(leave blank to keep current)</span>{% endif %}
+                            </label>
+                            <input type="password" name="password" class="form-control" autocomplete="new-password">
+                        </div>
+                        <div class="col-md-6 d-flex align-items-end">
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="is_active" id="isActive"
+                                       {% if not profile_obj or profile_obj.user.is_active %}checked{% endif %}
+                                       {% if profile_obj and profile_obj.user.id == primary_admin_id %}disabled{% endif %}>
+                                <label class="form-check-label small fw-bold" for="isActive">Account active</label>
+                            </div>
                         </div>
                     </div>
-                    
-                    <div class="mt-3">
-                        {{ form.is_active|as_crispy_field }}
+
+                    <hr class="my-4">
+                    <h6 class="fw-bold small text-uppercase text-muted mb-3">
+                        <i class="bi bi-sliders me-1"></i>Manager Permissions
+                        <span class="text-muted text-lowercase fw-normal">(administrators always have full access)</span>
+                    </h6>
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" name="can_edit_price" id="canEditPrice"
+                                       {% if profile_obj.can_edit_price %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold" for="canEditPrice">Can edit selling prices</label>
+                            </div>
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" name="can_discount_percentage" id="canPercent"
+                                       {% if profile_obj.can_discount_percentage %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold" for="canPercent">Can apply percentage discounts</label>
+                            </div>
+                            <div class="form-check form-switch mb-2">
+                                <input class="form-check-input" type="checkbox" name="can_discount_fixed" id="canFixed"
+                                       {% if profile_obj.can_discount_fixed %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold" for="canFixed">Can apply fixed discounts</label>
+                            </div>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox" name="approval_required_on_limit" id="approvalRequired"
+                                       {% if not profile_obj or profile_obj.approval_required_on_limit %}checked{% endif %}>
+                                <label class="form-check-label small fw-bold" for="approvalRequired">Ask admin approval when limits exceeded</label>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <div class="input-group mb-2">
+                                <span class="input-group-text small">Max price cut %</span>
+                                <input type="number" name="max_price_reduction_pct" class="form-control" step="0.01" min="0" max="100"
+                                       value="{% if profile_obj %}{{ profile_obj.max_price_reduction_pct }}{% else %}0{% endif %}">
+                            </div>
+                            <div class="input-group mb-2">
+                                <span class="input-group-text small">Max discount %</span>
+                                <input type="number" name="max_discount_pct" class="form-control" step="0.01" min="0" max="100"
+                                       value="{% if profile_obj %}{{ profile_obj.max_discount_pct }}{% else %}0{% endif %}">
+                            </div>
+                            <div class="input-group">
+                                <span class="input-group-text small">Max discount amount</span>
+                                <input type="number" name="max_discount_amount" class="form-control" step="0.01" min="0"
+                                       value="{% if profile_obj %}{{ profile_obj.max_discount_amount }}{% else %}0{% endif %}">
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="d-flex justify-content-between mt-4">
-                        <a href="{% url 'accounts:user_list' %}" class="btn btn-light border px-4">Cancel</a>
-                        <button type="submit" class="btn btn-primary px-5">{% if object %}Update User{% else %}Create User{% endif %}</button>
+                    <div class="d-flex gap-2 mt-4">
+                        <button type="submit" class="btn btn-primary">
+                            <i class="bi bi-check2 me-1"></i>
+                            {% if profile_obj %}Save Changes{% else %}Create User{% endif %}
+                        </button>
+                        <a href="{% url 'accounts:user_list' %}" class="btn btn-light border">Cancel</a>
                     </div>
                 </form>
             </div>

@@ -10,7 +10,7 @@
       {% csrf_token %}
       <input type="hidden" name="sale_data" id="saleDataInput">
 
-      <!-- ── Barcode / SKU Scanner ─────────────────────────────────────── -->
+      <!-- ── Barcode / SKU Scanner + Customer ───────────────────────────── -->
       <div class="card shadow-sm border-0 mb-4 border-start border-4 border-primary">
         <div class="card-body py-3">
           <div class="row align-items-center g-2">
@@ -24,12 +24,26 @@
               <input type="text"
                      id="barcodeInput"
                      class="form-control"
-                     placeholder="Scan barcode or type SKU and press Enter…"
+                     placeholder="Scan barcode or type SKU / Product ID and press Enter… (name search also works)"
                      autocomplete="off"
                      autofocus>
             </div>
             <div class="col-auto">
               <div id="scannerFeedback" class="small fw-bold" style="min-width:160px;"></div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label fw-bold small text-uppercase mb-1" for="customerSelect">Customer</label>
+              <div class="input-group input-group-sm">
+                <select id="customerSelect" class="form-select">
+                  <option value="">Walk-in customer</option>
+                  {% for c in customers %}
+                    <option value="{{ c.id }}">{{ c.name }}{% if c.phone %} · {{ c.phone }}{% endif %}</option>
+                  {% endfor %}
+                </select>
+                <a href="{% url 'sales:customer_new' %}" class="btn btn-light border" title="Register new customer" target="_blank">
+                  <i class="bi bi-person-plus"></i>
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -45,10 +59,12 @@
             <thead class="bg-light">
               <tr>
                 <th class="ps-4">Product</th>
-                <th width="150px">Stock</th>
-                <th width="160px">Price ({{ CURRENCY_SYMBOL }})</th>
-                <th width="120px">Qty</th>
-                <th width="150px">Subtotal</th>
+                <th width="110px">Stock</th>
+                <th width="125px">Std Price</th>
+                <th width="125px">Sell Price</th>
+                <th width="100px">Qty</th>
+                <th width="140px">Item Discount</th>
+                <th width="140px">Subtotal</th>
                 <th width="50px" class="pe-4 text-center"></th>
               </tr>
             </thead>
@@ -56,10 +72,24 @@
               <!-- Rows added by JS -->
             </tbody>
           </table>
-          <div class="p-3 border-top">
+          <div class="p-3 border-top d-flex justify-content-between">
             <button type="button" class="btn btn-outline-primary btn-sm" id="addRowBtn">
               <i class="bi bi-plus-lg me-1"></i> Add Product
             </button>
+            <small class="text-muted align-self-center">
+              {% if is_admin_user %}
+                <i class="bi bi-shield-check me-1"></i>Admin: full pricing rights
+              {% elif limits %}
+                <i class="bi bi-sliders me-1"></i>
+                Price override: {{ limits.can_edit_price|yesno:"allowed,locked" }}
+                {% if limits.can_edit_price %} (max cut {{ limits.max_price_reduction_pct }}%){% endif %}
+                · % discount: {{ limits.can_discount_percentage|yesno:"allowed,locked" }}
+                {% if limits.can_discount_percentage %} (max {{ limits.max_discount_pct }}%){% endif %}
+                · Fixed discount: {{ limits.can_discount_fixed|yesno:"allowed,locked" }}
+                {% if limits.can_discount_fixed %} (max {{ CURRENCY_SYMBOL }} {{ limits.max_discount_amount }}){% endif %}
+                {% if limits.approval_required_on_limit %}· Exceeding limits → admin approval{% endif %}
+              {% endif %}
+            </small>
           </div>
         </div>
       </div>
@@ -82,19 +112,30 @@
       </div>
       <div class="card-body">
         <div class="d-flex justify-content-between mb-2">
-          <span class="text-muted">Subtotal</span>
+          <span class="text-muted">Subtotal (std price)</span>
           <span id="summarySubtotal" class="fw-bold">{{ CURRENCY_SYMBOL }} 0.00</span>
         </div>
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Item discounts</span>
+          <span id="summaryItemDiscounts" class="fw-bold text-warning">{{ CURRENCY_SYMBOL }} 0.00</span>
+        </div>
         <div class="mb-3">
-          <label class="form-label small text-muted text-uppercase mb-1">Discount Amount</label>
-          <div class="input-group input-group-sm">
-            <span class="input-group-text">{{ CURRENCY_SYMBOL }}</span>
-            <input type="number" id="discountInput" class="form-control" value="0" min="0" step="1">
+          <label class="form-label small text-muted text-uppercase mb-1">Transaction Discount</label>
+          <div class="input-group input-group-sm mb-1">
+            <select id="discountType" class="form-select" style="max-width:110px;">
+              <option value="amount" selected>Fixed</option>
+              <option value="percentage">%</option>
+            </select>
+            <input type="number" id="discountInput" class="form-control" value="0" min="0" step="0.01">
           </div>
+        </div>
+        <div class="d-flex justify-content-between mb-2">
+          <span class="text-muted">Total discount</span>
+          <span id="summaryTotalDiscount" class="fw-bold text-danger">{{ CURRENCY_SYMBOL }} 0.00</span>
         </div>
         <hr>
         <div class="d-flex justify-content-between align-items-center mb-4">
-          <span class="fw-bold h5 mb-0">Total</span>
+          <span class="fw-bold h5 mb-0">Payable</span>
           <span id="summaryGrandTotal" class="fw-bold h4 mb-0 text-primary">{{ CURRENCY_SYMBOL }} 0.00</span>
         </div>
         <div class="d-grid gap-2">
@@ -118,11 +159,18 @@
 <script>
 document.addEventListener('DOMContentLoaded', function () {
   const CURRENCY = "{{ CURRENCY_SYMBOL }}";
+  const IS_ADMIN = {{ is_admin_user|yesno:"true,false" }};
+  // Server-injected permission envelope — mirrors the backend, but the backend is authoritative.
+  const LIMITS = {{ limits_json|default:'{}' }};
   const products = JSON.parse(document.getElementById('productData').textContent);
   const itemsBody = document.getElementById('itemsBody');
   const addRowBtn  = document.getElementById('addRowBtn');
   const discountInput = document.getElementById('discountInput');
+  const discountType = document.getElementById('discountType');
+  const customerSelect = document.getElementById('customerSelect');
   const summarySubtotal   = document.getElementById('summarySubtotal');
+  const summaryItemDiscounts = document.getElementById('summaryItemDiscounts');
+  const summaryTotalDiscount = document.getElementById('summaryTotalDiscount');
   const summaryGrandTotal = document.getElementById('summaryGrandTotal');
   const submitBtn = document.getElementById('submitSaleBtn');
   const barcodeInput = document.getElementById('barcodeInput');
@@ -147,8 +195,20 @@ document.addEventListener('DOMContentLoaded', function () {
         <select class="form-select border-0 bg-light product-select" data-row="${rowId}">${opts}</select>
       </td>
       <td><span class="stock-display text-muted small">-</span></td>
-      <td><input type="number" class="form-control form-control-sm border-0 bg-light price-input" readonly step="0.01"></td>
+      <td><span class="std-price-display text-muted small">-</span></td>
+      <td><input type="number" class="form-control form-control-sm border-0 bg-light price-input"
+                 step="0.01" min="0" ${IS_ADMIN ? '' : (LIMITS.can_edit_price ? '' : 'readonly')}></td>
       <td><input type="number" class="form-control form-control-sm border-0 bg-light quantity-input" value="1" min="1"></td>
+      <td>
+        <div class="input-group input-group-sm">
+          <select class="disc-type form-select border-0" style="max-width:70px;">
+            <option value="none" selected>None</option>
+            <option value="amount">Fixed</option>
+            <option value="percentage">%</option>
+          </select>
+          <input type="number" class="disc-value form-control border-0 bg-light" value="0" min="0" step="0.01" disabled>
+        </div>
+      </td>
       <td class="fw-bold row-subtotal">${CURRENCY} 0.00</td>
       <td class="pe-4 text-center">
         <button type="button" class="btn btn-link text-danger p-0 remove-row" data-row="${rowId}">
@@ -170,103 +230,113 @@ document.addEventListener('DOMContentLoaded', function () {
   function setupRowListeners(row) {
     const sel  = row.querySelector('.product-select');
     const qty  = row.querySelector('.quantity-input');
+    const price = row.querySelector('.price-input');
     const rem  = row.querySelector('.remove-row');
+    const dType = row.querySelector('.disc-type');
+    const dVal = row.querySelector('.disc-value');
 
     sel.addEventListener('change', function () {
       const p = products.find(p => p.id == this.value);
       if (p) {
-        row.querySelector('.price-input').value = p.price;
+        price.value = p.price;
+        price.max = IS_ADMIN ? '99999' : p.price;
         row.querySelector('.stock-display').textContent = `${p.stock} in stock`;
-        qty.max = p.stock;
+        row.querySelector('.std-price-display').textContent = CURRENCY + ' ' + Number(p.price).toFixed(2);
+        qty.max = Math.max(p.stock, 1); qty.value = Math.min(parseInt(qty.value) || 1, p.stock || 1);
       } else {
-        row.querySelector('.price-input').value = '';
+        price.value = '';
         row.querySelector('.stock-display').textContent = '-';
+        row.querySelector('.std-price-display').textContent = '-';
       }
       updateTotals();
     });
 
+    price.addEventListener('input', updateTotals);
     qty.addEventListener('input', updateTotals);
+    dType.addEventListener('change', function () {
+      dVal.disabled = this.value === 'none';
+      if (dVal.disabled) dVal.value = 0;
+      updateTotals();
+    });
+    dVal.addEventListener('input', updateTotals);
     rem.addEventListener('click', () => { row.remove(); updateTotals(); });
   }
 
-  /* ── Totals ───────────────────────────────────────────────────────── */
+  /* ── Totals (frontend preview — backend recomputes everything) ────── */
+  function rowDiscount(row) {
+    const p = products.find(x => x.id == row.querySelector('.product-select').value);
+    const qty = parseInt(row.querySelector('.quantity-input').value) || 0;
+    const price = parseFloat(row.querySelector('.price-input').value) || 0;
+    const gross = price * qty;
+    const type = row.querySelector('.disc-type').value;
+    const val = parseFloat(row.querySelector('.disc-value').value) || 0;
+    if (!p || type === 'none' || val <= 0) return 0;
+    return type === 'percentage' ? Math.min(gross * val / 100, gross) : Math.min(val, gross);
+  }
+
   function updateTotals() {
-    let subtotal = 0;
+    let subtotal = 0, itemDisc = 0;
     itemsBody.querySelectorAll('tr').forEach(row => {
+      const p = products.find(x => x.id == row.querySelector('.product-select').value);
       const price = parseFloat(row.querySelector('.price-input').value) || 0;
       const qty   = parseInt(row.querySelector('.quantity-input').value) || 0;
-      const rowTotal = price * qty;
-      row.querySelector('.row-subtotal').textContent = `${CURRENCY} ${rowTotal.toFixed(2)}`;
-      subtotal += rowTotal;
+      const gross = price * qty;
+      const disc = rowDiscount(row);
+      const stdDisp = p ? (p.price * qty) : gross;
+      row.querySelector('.row-subtotal').textContent =
+        `${CURRENCY} ${stdDisp.toFixed(2)}${disc ? ` − ${disc.toFixed(2)}` : ''}`;
+      subtotal += stdDisp;
+      itemDisc += disc;
     });
-    const discount   = parseFloat(discountInput.value) || 0;
-    const grandTotal = subtotal - discount;
+    const tVal = parseFloat(discountInput.value) || 0;
+    const txnDisc = discountType.value === 'percentage'
+      ? (Math.min(subtotal * tVal / 100, subtotal)) : Math.min(tVal, subtotal);
+    const totalDisc = itemDisc + txnDisc;
     summarySubtotal.textContent   = `${CURRENCY} ${subtotal.toFixed(2)}`;
-    summaryGrandTotal.textContent = `${CURRENCY} ${grandTotal.toFixed(2)}`;
+    summaryItemDiscounts.textContent = `${CURRENCY} ${itemDisc.toFixed(2)}`;
+    summaryTotalDiscount.textContent = `${CURRENCY} ${totalDisc.toFixed(2)}`;
+    summaryGrandTotal.textContent = `${CURRENCY} ${Math.max(subtotal - totalDisc, 0).toFixed(2)}`;
   }
 
   /* ── Barcode / SKU Scanner ────────────────────────────────────────── */
-  let scanBuffer = '';
-  let scanTimer  = null;
-  const SCAN_SPEED_MS = 80;  // typical USB scanner fires chars < 80ms apart
+  let scanTimer = null;
+  const SCAN_SPEED_MS = 80;
 
   barcodeInput.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') {
-      e.preventDefault();
-      const query = this.value.trim();
-      if (query) processScan(query);
-      this.value = '';
-      return;
-    }
+    if (e.key === 'Enter') { e.preventDefault(); const q = this.value.trim(); if (q) processScan(q); this.value = ''; }
   });
-
-  // Auto-detect scanner (rapid successive keystrokes)
   barcodeInput.addEventListener('input', function () {
     clearTimeout(scanTimer);
     scanTimer = setTimeout(() => {
-      const query = this.value.trim();
-      if (query.length >= 3) {
-        processScan(query);
-        this.value = '';
-      }
+      const q = this.value.trim();
+      if (q.length >= 3) { processScan(q); this.value = ''; }
     }, SCAN_SPEED_MS * 3);
   });
 
   function processScan(query) {
-    // Match by SKU (exact, case-insensitive) then by name (contains)
     let product = products.find(p => p.sku.toLowerCase() === query.toLowerCase());
     if (!product) {
       product = products.find(p => p.name.toLowerCase().includes(query.toLowerCase()));
     }
-
     if (!product) {
       scannerFeedback.innerHTML = `<span class="text-danger"><i class="bi bi-x-circle me-1"></i>Not found: <em>${query}</em></span>`;
       return;
     }
-
-    // Check if product already has a row — if so, just increment qty
     let found = false;
     itemsBody.querySelectorAll('tr').forEach(row => {
       const sel = row.querySelector('.product-select');
       if (sel && sel.value == product.id) {
         const qtyInput = row.querySelector('.quantity-input');
         const newQty = parseInt(qtyInput.value) + 1;
-        if (newQty <= product.stock) {
-          qtyInput.value = newQty;
-          updateTotals();
-          row.classList.add('table-primary');
-          setTimeout(() => row.classList.remove('table-primary'), 800);
+        if (newQty <= product.stock) { qtyInput.value = newQty; updateTotals();
+          row.classList.add('table-primary'); setTimeout(() => row.classList.remove('table-primary'), 800);
         } else {
           scannerFeedback.innerHTML = `<span class="text-warning"><i class="bi bi-exclamation-triangle me-1"></i>Max stock reached</span>`;
         }
         found = true;
       }
     });
-
-    if (!found) {
-      createRow(product.id);
-    }
-
+    if (!found) createRow(product.id);
     scannerFeedback.innerHTML = `<span class="text-success"><i class="bi bi-check-circle me-1"></i>${product.name}</span>`;
     setTimeout(() => { scannerFeedback.innerHTML = ''; }, 2000);
   }
@@ -274,6 +344,7 @@ document.addEventListener('DOMContentLoaded', function () {
   /* ── Event Bindings ──────────────────────────────────────────────── */
   addRowBtn.addEventListener('click', () => createRow());
   discountInput.addEventListener('input', updateTotals);
+  discountType.addEventListener('change', () => updateTotals());
   createRow();  // initial empty row
 
   /* ── Form Submission ─────────────────────────────────────────────── */
@@ -281,21 +352,21 @@ document.addEventListener('DOMContentLoaded', function () {
     const items = [];
     let isValid = true;
 
-    if (!itemsBody.querySelectorAll('tr').length) {
-      alert('Please add at least one product.');
-      return;
-    }
+    if (!itemsBody.querySelectorAll('tr').length) { alert('Please add at least one product.'); return; }
 
     itemsBody.querySelectorAll('tr').forEach(row => {
       const pId = row.querySelector('.product-select').value;
       const qty  = row.querySelector('.quantity-input').value;
-      if (!pId) {
-        isValid = false;
-        row.querySelector('.product-select').classList.add('is-invalid');
-      } else {
-        row.querySelector('.product-select').classList.remove('is-invalid');
-        items.push({ product_id: pId, quantity: qty });
-      }
+      if (!pId) { isValid = false; row.querySelector('.product-select').classList.add('is-invalid'); return; }
+      row.querySelector('.product-select').classList.remove('is-invalid');
+      const dType = row.querySelector('.disc-type').value;
+      items.push({
+        product_id: pId,
+        quantity: qty,
+        price: parseFloat(row.querySelector('.price-input').value) || 0,
+        discount_type: dType,
+        discount_value: dType === 'none' ? 0 : (parseFloat(row.querySelector('.disc-value').value) || 0),
+      });
     });
 
     if (!isValid) { alert('Please select a product for all rows.'); return; }
@@ -303,6 +374,8 @@ document.addEventListener('DOMContentLoaded', function () {
     const saleData = {
       items,
       discount: parseFloat(discountInput.value) || 0,
+      discount_type: discountType.value,
+      customer_id: customerSelect.value || null,
       notes: document.getElementById('notes').value,
     };
 

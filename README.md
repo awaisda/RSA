@@ -2,6 +2,20 @@
 
 A Production-ready, premium Django application for managing retail business inventory, staff roles, and sales transactions.
 
+**V2 Upgrade Highlights** (admin-controlled multi-manager retail system):
+
+- **Robust RBAC**: Admin + Sales Manager roles enforced on every page *and* REST API endpoint — backend checks, not just UI hiding.
+- **Protected Primary Admin**: The first admin account can never be deleted, deactivated, or demoted.
+- **Manager Account Management**: Create/edit/activate/deactivate managers with a permanent UUID **Account ID**, permission checkboxes and numeric limits.
+- **Per-Manager Permissions**: price-override rights, max price-reduction %, % discount rights + max %, fixed discount rights + max amount, and "ask approval on limit exceed".
+- **Discount Approval Workflow**: Over-limit sales become `pending`, stock is untouched; admins approve/reject (who/when recorded, audited, email notifications).
+- **Server-side Sale Engine** (`sales/services.py`): all prices, discounts, subtotals and totals recalculated with `Decimal` from database values — client numbers never trusted. Completed sales deduct stock with row-locking (`select_for_update`); failed sales roll back completely.
+- **Unique Invoice Numbers**: `INV-YYYYMMDD-####` for every sale, back-filled onto historical rows.
+- **Customer Module + Professional Invoices**: customer records selectable in POS; printable receipt + WeasyPrint PDF invoice.
+- **Gmail Password Reset**: `/login/reset/` flow via Django's secure tokens plus an admin "send reset email" action.
+- **Role-scoped Reports**: managers see only their own sales everywhere — sales list, reports, analytics, dashboard — including the API.
+- **Audit Logging**: account changes, approvals, permissions, resets and refunds recorded in `AuditLog`.
+
 ## Features
 
 - **Role-Based Access Control**: Separate permissions for Administrators and Sales Managers.
@@ -64,6 +78,21 @@ A Production-ready, premium Django application for managing retail business inve
 
 - Dashboard: `/dashboard/`
 - Sales: `/sales/`
+- New Sale (POS): `/sales/new/`
+- Sales Approval Queue: `/sales/approvals/` (Admin only)
+- Customers: `/sales/customers/`
+- Invoice PDF: `/sales/<id>/invoice-pdf/`
 - Products: `/inventory/products/`
 - Reports: `/reports/`
+- Analytics: `/analytics/`
 - User Management: `/accounts/users/` (Admin only)
+- Password Reset: `/login/reset/`
+
+## Deployment Notes
+
+- **PDF invoices (WeasyPrint)** need native GTK+ 3 libraries.
+  - Windows: install the "GTK3 runtime" installer from tscherfer/gtk-win builds, then log off/on.
+  - Linux: `apt-get install libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf2.0-0 libffi-dev`.
+  Until the libraries are available, the invoice PDF endpoint returns a friendly 503 telling users to use the printable receipt (`/sales/<id>/receipt/`) and print → Save as PDF from the browser.
+- **Gmail SMTP**: put your Gmail address + 16-character **App Password** in `.env` (`EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD`). Never commit `.env`.
+- Change the seeded admin/manager passwords before real use.

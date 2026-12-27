@@ -1,0 +1,123 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Invoice {{ sale.invoice_number }}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Helvetica, Arial, sans-serif; color: #1a202c; margin: 0; padding: 28px; font-size: 11px; }
+        .invoice-head { display: flex; justify-content: space-between; border-bottom: 3px solid #0f172a; padding-bottom: 14px; }
+        .brand { font-size: 22px; font-weight: bold; color: #0f172a; }
+        .brand small { display: block; font-size: 9px; color: #64748b; font-weight: normal; }
+        .meta h2 { margin: 0 0 4px; font-size: 16px; color: #0f172a; }
+        .meta p { margin: 0; color: #64748b; font-size: 9px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th { background: #0f172a; color: #fff; text-align: left; padding: 7px 8px; font-size: 9px; text-transform: uppercase; letter-spacing: 0.4px; }
+        td { padding: 7px 8px; border-bottom: 1px solid #e2e8f0; }
+        tr:nth-child(even) td { background: #f8fafc; }
+        .totals { margin-top: 14px; width: 40%; margin-left: auto; }
+        .totals td { padding: 4px 8px; border: none; }
+        .grand td { border-top: 2px solid #0f172a; font-weight: bold; font-size: 12px; color: #0f172a; }
+        .parties { display: flex; justify-content: space-between; margin-top: 22px; gap: 20px; }
+        .parties div { width: 48%; background: #f8fafc; padding: 10px 12px; border: 1px solid #e2e8f0; border-radius: 4px; }
+        .parties h4 { margin: 0 0 5px; font-size: 9px; text-transform: uppercase; color: #64748b; letter-spacing: 0.6px; }
+        .parties p { margin: 0; font-size: 10px; line-height: 1.6; }
+        .footer { margin-top: 26px; border-top: 1px solid #e2e8f0; padding-top: 10px; color: #94a3b8; font-size: 9px; text-align: center; }
+        .discounted { color: #b91c1c; }
+    </style>
+</head>
+<body>
+    <div class="invoice-head">
+        <div class="brand">
+            RSA Retail
+            <small>Retail Inventory &amp; Sales Management System</small>
+        </div>
+        <div class="meta">
+            <h2>INVOICE {{ sale.invoice_number }}</h2>
+            <p>Transaction ID: {{ sale.transaction_id }}</p>
+            <p>Date: {{ sale.sale_date|date:"D, d M Y" }} · Time: {{ sale.created_at|date:"H:i" }}</p>
+            <p>Status: {{ sale.get_status_display }}</p>
+        </div>
+    </div>
+
+    <div class="parties">
+        <div>
+            <h4>Billed To</h4>
+            <p>
+                <strong>{{ sale.customer.name|default:"Walk-in Customer" }}</strong>
+                {% if sale.customer.phone %}<br>Phone: {{ sale.customer.phone }}{% endif %}
+                {% if sale.customer.email %}<br>Email: {{ sale.customer.email }}{% endif %}
+                {% if sale.customer.address %}<br>Address: {{ sale.customer.address|linebreaksbr }}{% endif %}
+            </p>
+        </div>
+        <div>
+            <h4>Sales Person</h4>
+            <p>
+                <strong>{{ sale.recorded_by.get_full_name|default:sale.recorded_by.username }}</strong>
+                <br>Username: {{ sale.recorded_by.username }}
+                {% if sale.approved_by %}<br>Approved by: {{ sale.approved_by.username }} ({{ sale.approved_at|date:"d M Y, H:i" }}){% endif %}
+                {% if sale.notes %}<br>Notes: {{ sale.notes }}{% endif %}
+            </p>
+        </div>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th width="36px">#</th>
+                <th width="90px">Product ID</th>
+                <th>Product</th>
+                <th width="60px">Qty</th>
+                <th width="80px">Std Price</th>
+                <th width="80px">Sold Price</th>
+                <th width="80px">Discount</th>
+                <th width="90px">Line Total</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for item in sale.items.all %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td>{{ item.product.sku }}</td>
+                <td>{{ item.product.name }}</td>
+                <td>{{ item.quantity }}</td>
+                <td>{{ currency }} {{ item.effective_original_price|floatformat:2 }}</td>
+                <td>{% if item.unit_price != item.effective_original_price %}<span class="discounted">{{ currency }} {{ item.unit_price|floatformat:2 }}</span>{% else %}{{ currency }} {{ item.unit_price|floatformat:2 }}{% endif %}</td>
+                <td class="discounted">{% if item.item_discount %}- {{ currency }} {{ item.item_discount|floatformat:2 }}{% else %}—{% endif %}</td>
+                <td>{{ currency }} {{ item.net_amount|floatformat:2 }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <table class="totals">
+        <tr>
+            <td>Subtotal (standard prices)</td>
+            <td style="text-align:right;">{{ currency }} {{ sale.subtotal|floatformat:2 }}</td>
+        </tr>
+        <tr>
+            <td>Item discounts</td>
+            <td style="text-align:right;color:#b91c1c;">- {{ currency }} {{ sale.item_discount_total|floatformat:2 }}</td>
+        </tr>
+        <tr>
+            <td>Transaction discount</td>
+            <td style="text-align:right;color:#b91c1c;">- {{ currency }} {{ sale.discount|floatformat:2 }}</td>
+        </tr>
+        {% if sale.approved_by %}
+        <tr>
+            <td>Approved by</td>
+            <td style="text-align:right;">{{ sale.approved_by.username }}</td>
+        </tr>
+        {% endif %}
+        <tr class="grand">
+            <td>FINAL PAYABLE</td>
+            <td style="text-align:right;">{{ currency }} {{ sale.final_payable|floatformat:2 }}</td>
+        </tr>
+    </table>
+
+    <div class="footer">
+        {{ generated_at|date:"d M Y, H:i" }} — Thank you for shopping with RSA Retail. This is a system-generated invoice.
+    </div>
+</body>
+</html>

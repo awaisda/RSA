@@ -61,6 +61,7 @@ TEMPLATES = [
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
                 'dashboard.context_processors.low_stock_alerts',
+                'dashboard.context_processors.common_badges',
             ],
         },
     },
@@ -123,6 +124,13 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='RSA Alerts <noreply@rsa.local>')
+# Socket timeout for SMTP so a broken network can never freeze a request
+EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=25, cast=int)
+
+# Approval-request notifications (comma-separated override; defaults to admin users)
+_SALES_NOTIFY_RAW = config('SALES_APPROVAL_NOTIFY_EMAILS', default='')
+SALES_APPROVAL_NOTIFY_EMAILS = [e.strip() for e in _SALES_NOTIFY_RAW.split(',') if e.strip()]
+SALES_APPROVAL_NOTIFICATIONS = config('SALES_APPROVAL_NOTIFICATIONS', default=True, cast=bool)
 
 
 # ─── REST Framework ───────────────────────────────────────────────────────────
@@ -175,6 +183,9 @@ CRISPY_TEMPLATE_PACK = "bootstrap5"
 LOGIN_URL = 'login'
 LOGIN_REDIRECT_URL = 'dashboard:home'
 LOGOUT_REDIRECT_URL = 'login'
+
+# Secure password reset tokens (configurable via .env, hours -> seconds)
+PASSWORD_RESET_TIMEOUT = config('PASSWORD_RESET_TIMEOUT', default=86400, cast=int)
 
 
 # ─── Custom Settings ──────────────────────────────────────────────────────────

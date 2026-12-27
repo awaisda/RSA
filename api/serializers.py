@@ -52,23 +52,31 @@ class StockAdjustmentSerializer(serializers.ModelSerializer):
 
 class SaleItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source='product.name', read_only=True)
+    product_sku = serializers.CharField(source='product.sku', read_only=True)
+    original_unit_price = serializers.DecimalField(
+        source='effective_original_price', max_digits=10, decimal_places=2, read_only=True)
     subtotal = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
 
     class Meta:
         model = SaleItem
-        fields = ['id', 'product', 'product_name', 'quantity', 'unit_price', 'subtotal']
+        fields = ['id', 'product', 'product_name', 'product_sku', 'quantity',
+                  'unit_price', 'original_unit_price', 'item_discount', 'subtotal']
 
 
 class SaleTransactionSerializer(serializers.ModelSerializer):
     items = SaleItemSerializer(many=True, read_only=True)
     total_revenue = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
+    final_payable = serializers.DecimalField(max_digits=12, decimal_places=2, read_only=True)
     recorded_by_username = serializers.CharField(source='recorded_by.username', read_only=True)
+    customer_name = serializers.CharField(source='customer.name', read_only=True)
 
     class Meta:
         model = SaleTransaction
         fields = [
-            'id', 'transaction_id', 'recorded_by', 'recorded_by_username',
-            'sale_date', 'status', 'discount', 'notes',
-            'items', 'total_revenue', 'created_at',
+            'id', 'transaction_id', 'invoice_number', 'recorded_by', 'recorded_by_username',
+            'customer', 'customer_name', 'sale_date', 'status', 'discount',
+            'approval_reason', 'approved_by', 'rejected_by', 'notes',
+            'items', 'total_revenue', 'final_payable', 'created_at',
         ]
-        read_only_fields = ['transaction_id', 'created_at', 'total_revenue']
+        read_only_fields = ['transaction_id', 'invoice_number', 'created_at',
+                            'total_revenue', 'final_payable']

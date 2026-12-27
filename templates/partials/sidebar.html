@@ -30,12 +30,23 @@
         </a>
 
         <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Transactions</div>
-        <a href="{% url 'sales:sale_list' %}" class="nav-link {% if request.resolver_match.app_name == 'sales' and request.resolver_match.url_name != 'sale_new' %}active{% endif %}">
+        <a href="{% url 'sales:sale_list' %}" class="nav-link {% if request.resolver_match.app_name == 'sales' and request.resolver_match.url_name != 'sale_new' and 'approvals' not in request.path and 'customers' not in request.path %}active{% endif %}">
             <i class="bi bi-cart"></i> Sales History
         </a>
         <a href="{% url 'sales:sale_new' %}" class="nav-link {% if request.resolver_match.url_name == 'sale_new' %}active{% endif %}">
             <i class="bi bi-upc-scan"></i> New Sale (POS)
         </a>
+        <a href="{% url 'sales:customer_list' %}" class="nav-link {% if 'customers' in request.path %}active{% endif %}">
+            <i class="bi bi-people"></i> Customers
+        </a>
+        {% if is_admin_user %}
+        <a href="{% url 'sales:approval_list' %}" class="nav-link {% if 'approvals' in request.path %}active{% endif %} d-flex justify-content-between">
+            <span><i class="bi bi-hourglass-split"></i> Sales Approval</span>
+            {% if pending_approval_count > 0 %}
+                <span class="badge rounded-pill bg-danger">{{ pending_approval_count }}</span>
+            {% endif %}
+        </a>
+        {% endif %}
 
         <div class="px-4 py-2 text-uppercase text-white-50 mt-3" style="font-size: 0.7rem; letter-spacing: 1px;">Reports</div>
         <a href="{% url 'reports:sales_report' %}" class="nav-link {% if 'reports/sales' in request.path %}active{% endif %}">

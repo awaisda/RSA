@@ -1,6 +1,6 @@
 {% extends 'base.html' %}
 {% block title %}Dashboard | RSA Retail{% endblock %}
-{% block page_title %}System Overview{% endblock %}
+{% block page_title %}{% if is_admin_user %}Admin Overview{% else %}My Sales Overview{% endif %}{% endblock %}
 
 {% block extra_css %}
 <style>
@@ -61,24 +61,27 @@
 /* ── Stats cards ──────────────────────────────────────────────────── */
 .stats-card { transition: transform .18s; }
 .stats-card:hover { transform: translateY(-3px); }
+
+/* ── 7-day mini trend bars ────────────────────────────────────────── */
+.trend-bar {
+  display: flex; align-items: flex-end; gap: 8px; height: 70px; padding: 0 4px;
+}
+.trend-bar .bar {
+  flex: 1; border-radius: 6px 6px 0 0;
+  background: linear-gradient(180deg, #6366f1, #818cf8);
+  min-height: 4px; position: relative;
+}
+.trend-bar .bar span {
+  position: absolute; bottom: -18px; left: 0; right: 0;
+  text-align: center; font-size: .65rem; color: #64748b;
+}
 </style>
 {% endblock %}
 
 {% block content %}
 
-<!-- ── Summary KPI Cards ──────────────────────────────────────────────── -->
+<!-- ── Sales KPIs (role-scoped) ───────────────────────────────────────── -->
 <div class="row g-4 mb-4">
-  <div class="col-md-3">
-    <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #6366f1 !important;">
-      <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-1">
-          <h6 class="text-muted text-uppercase small mb-0">Total Products</h6>
-          <i class="bi bi-box text-primary opacity-50 fs-4"></i>
-        </div>
-        <h2 class="fw-bold mb-0">{{ total_products }}</h2>
-      </div>
-    </div>
-  </div>
   <div class="col-md-3">
     <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #10b981 !important;">
       <div class="card-body">
@@ -102,19 +105,197 @@
     </div>
   </div>
   <div class="col-md-3">
+    <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #6366f1 !important;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h6 class="text-muted text-uppercase small mb-0">This Week</h6>
+          <i class="bi bi-calendar-week opacity-50 fs-4"></i>
+        </div>
+        <h2 class="fw-bold mb-0">{{ CURRENCY_SYMBOL }} {{ week_revenue|floatformat:2 }}</h2>
+        <small class="text-muted">{{ week_sales_count }} sales</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
     <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #f59e0b !important;">
       <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-1">
-          <h6 class="text-muted text-uppercase small mb-0">Low Stock Items</h6>
-          <i class="bi bi-exclamation-triangle text-warning opacity-50 fs-4"></i>
+          <h6 class="text-muted text-uppercase small mb-0">This Month</h6>
+          <i class="bi bi-calendar-month opacity-50 fs-4"></i>
         </div>
-        <h2 class="fw-bold mb-0">{{ low_stock_count }}</h2>
+        <h2 class="fw-bold mb-0">{{ CURRENCY_SYMBOL }} {{ month_revenue|floatformat:2 }}</h2>
+        <small class="text-muted">{{ month_sales_count }} sales</small>
       </div>
     </div>
   </div>
 </div>
 
-<!-- ── INSIGHTS SECTION ───────────────────────────────────────────────── -->
+{% if is_admin_user %}
+<!-- ── Admin global overview ──────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #14b8a6 !important;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h6 class="text-muted text-uppercase small mb-0">All-time Revenue</h6>
+          <i class="bi bi-bank opacity-50 fs-4"></i>
+        </div>
+        <h2 class="fw-bold mb-0">{{ CURRENCY_SYMBOL }} {{ all_time_revenue|floatformat:2 }}</h2>
+        <small class="text-muted net-margin">{{ invoice_count }} completed invoices</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #ef4444 !important;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h6 class="text-muted text-uppercase small mb-0">Total Discounts Given</h6>
+          <i class="bi bi-tags opacity-50 fs-4"></i>
+        </div>
+        <h2 class="fw-bold mb-0">{{ CURRENCY_SYMBOL }} {{ total_discounts|floatformat:2 }}</h2>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #a855f7 !important;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h6 class="text-muted text-uppercase small mb-0">Managers</h6>
+          <i class="bi bi-people opacity-50 fs-4"></i>
+        </div>
+        <h2 class="fw-bold mb-0">{{ total_managers }}</h2>
+        <small class="text-muted">{{ active_managers }} active · {{ inactive_managers }} inactive</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 h-100 stats-card" style="border-left:5px solid #f59e0b !important;">
+      <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <h6 class="text-muted text-uppercase small mb-0">Pending Approvals</h6>
+          <i class="bi bi-hourglass-split opacity-50 fs-4"></i>
+        </div>
+        <h2 class="fw-bold mb-0">{{ pending_count }}</h2>
+        <a href="{% url 'sales:approval_list' %}" class="small">Open queue →</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Manager-wise performance ───────────────────────────────────────── -->
+{% if admin_rows %}
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-header bg-white py-3">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-bar-chart-line me-2"></i>Manager-wise Sales</h6>
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="bg-light">
+        <tr>
+          <th class="ps-4">Manager</th>
+          <th>Status</th>
+          <th>Completed Sales</th>
+          <th>Revenue</th>
+          <th>Discounts Given</th>
+          <th>Account ID</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in admin_rows %}
+        <tr>
+          <td class="ps-4 fw-bold">{{ row.profile.user.username }}</td>
+          <td>
+            {% if row.profile.user.is_active %}
+              <span class="badge bg-success-subtle text-success rounded-pill">Active</span>
+            {% else %}
+              <span class="badge bg-danger-subtle text-danger rounded-pill">Inactive</span>
+            {% endif %}
+          </td>
+          <td>{{ row.sales_count }}</td>
+          <td class="fw-bold text-success">{{ CURRENCY_SYMBOL }} {{ row.revenue|floatformat:2 }}</td>
+          <td class="text-warning">{{ CURRENCY_SYMBOL }} {{ row.discounts|floatformat:2 }}</td>
+          <td class="small font-monospace text-muted">{{ row.profile.account_id|truncatechars:13 }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-4 text-muted">No manager accounts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── 7-day sales trend (simple bars) ────────────────────────────────── -->
+{% if sales_trend %}
+<div class="card shadow-sm border-0 mb-4">
+  <div class="card-header bg-white py-3">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-graph-up me-2"></i>7-Day Sales Trend</h6>
+  </div>
+  <div class="card-body pb-5">
+    {% with max_rev=trend_max %}
+    <div class="trend-bar">
+      {% for t in sales_trend %}
+      <div class="bar" style="height:{% if t.revenue > 0 %}{% widthratio t.revenue max_rev 60 %}%{% else %}4{% endif %}%;"
+           title="{{ t.label }}: {{ CURRENCY_SYMBOL }} {{ t.revenue|floatformat:2 }} ({{ t.count }} sales)">
+        <span>{{ t.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endwith %}
+  </div>
+</div>
+{% endif %}
+{% endif %}
+
+<!-- ── Pending approvals (role-scoped list) ───────────────────────────── -->
+{% if pending_sales %}
+<div class="card shadow-sm border-0 mb-4 border-start border-4 border-warning">
+  <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+    <h6 class="mb-0 fw-bold"><i class="bi bi-hourglass-split text-warning me-2"></i>Sales Awaiting Approval</h6>
+    {% if is_admin_user %}
+      <a href="{% url 'sales:approval_list' %}" class="btn btn-sm btn-warning">Open Queue</a>
+    {% endif %}
+  </div>
+  <div class="card-body p-0">
+    <table class="table table-sm table-hover align-middle mb-0">
+      <thead class="bg-light">
+        <tr>
+          <th class="ps-3">Invoice</th>
+          <th>Manager</th>
+          <th>Reason</th>
+          <th>Payable</th>
+          {% if is_admin_user %}<th class="pe-3 text-end">Action</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for sale in pending_sales %}
+        <tr>
+          <td class="ps-3 small fw-bold">{{ sale.invoice_number }}</td>
+          <td class="small">{{ sale.recorded_by.username }}</td>
+          <td class="small text-warning-emphasis">{{ sale.approval_reason|truncatechars:60 }}</td>
+          <td class="small fw-bold">{{ CURRENCY_SYMBOL }} {{ sale.final_payable|floatformat:2 }}</td>
+          {% if is_admin_user %}
+          <td class="pe-3 text-end">
+            <form method="post" action="{% url 'sales:sale_approve' sale.id %}" class="d-inline">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-success py-0"><i class="bi bi-check-lg"></i></button>
+            </form>
+            <form method="post" action="{% url 'sales:sale_reject' sale.id %}" class="d-inline">
+              {% csrf_token %}
+              <button class="btn btn-sm btn-outline-danger py-0"><i class="bi bi-x-lg"></i></button>
+            </form>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── INSIGHTS SECTION (admin) ───────────────────────────────────────── -->
+{% if is_admin_user %}
 <div id="insightsWrapper" class="mb-4">
   <div id="insightsSpinner">
     <div class="text-center">
@@ -214,12 +395,12 @@
     </div><!-- /card-body -->
   </div><!-- /card -->
 </div>
+{% endif %}
 <!-- ── END INSIGHTS ───────────────────────────────────────────────────── -->
 
-<!-- ── Recent Transactions + Adjustments + Sidebar ────────────────────── -->
+<!-- ── Recent Transactions + Right Sidebar ────────────────────────────── -->
 <div class="row g-4">
   <div class="col-lg-8">
-    <!-- Recent Transactions -->
     <div class="card shadow-sm border-0 mb-4">
       <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
         <h6 class="mb-0 fw-bold">Recent Sales Transactions</h6>
@@ -230,9 +411,9 @@
           <table class="table table-hover align-middle mb-0">
             <thead class="bg-light">
               <tr>
-                <th class="ps-3">TXN Identifier</th>
+                <th class="ps-3">Invoice</th>
                 <th>Date</th>
-                <th>Revenue</th>
+                <th>Payable</th>
                 <th>Status</th>
                 <th class="pe-3 text-end">Action</th>
               </tr>
@@ -241,18 +422,20 @@
               {% for txn in recent_transactions %}
               <tr>
                 <td class="ps-3">
-                  <div class="fw-bold small">{{ txn.transaction_id }}</div>
+                  <div class="fw-bold small">{{ txn.invoice_number }}</div>
                   <small class="text-muted">By {{ txn.recorded_by.username }}</small>
                 </td>
                 <td>{{ txn.sale_date|date:"d M Y" }}</td>
-                <td class="fw-bold text-success">{{ CURRENCY_SYMBOL }} {{ txn.total_revenue|floatformat:2 }}</td>
+                <td class="fw-bold text-success">{{ CURRENCY_SYMBOL }} {{ txn.final_payable|floatformat:2 }}</td>
                 <td>
                   {% if txn.status == 'completed' %}
                     <span class="badge bg-success-subtle text-success border border-success-subtle rounded-pill">Completed</span>
                   {% elif txn.status == 'refunded' %}
                     <span class="badge bg-danger-subtle text-danger border border-danger-subtle rounded-pill">Refunded</span>
+                  {% elif txn.status == 'pending' %}
+                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill">Pending Approval</span>
                   {% else %}
-                    <span class="badge bg-warning-subtle text-warning border border-warning-subtle rounded-pill">Pending</span>
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle rounded-pill">Rejected</span>
                   {% endif %}
                 </td>
                 <td class="pe-3 text-end">
@@ -268,7 +451,7 @@
       </div>
     </div>
 
-    <!-- Recent Stock Adjustments -->
+    {% if is_admin_user %}
     <div class="card shadow-sm border-0">
       <div class="card-header bg-white py-3">
         <h6 class="mb-0 fw-bold">Recent Stock Adjustments</h6>
@@ -304,11 +487,12 @@
         </div>
       </div>
     </div>
+    {% endif %}
   </div>
 
   <!-- Right Sidebar -->
   <div class="col-lg-4">
-    <!-- Top Products -->
+    {% if is_admin_user %}
     <div class="card shadow-sm border-0 mb-4">
       <div class="card-header bg-white py-3">
         <h6 class="mb-0 fw-bold">Top 5 Selling Products (Month)</h6>
@@ -330,7 +514,6 @@
       </div>
     </div>
 
-    <!-- Critical Low Stock -->
     <div class="card shadow-sm border-0">
       <div class="card-header bg-white py-3">
         <h6 class="mb-0 fw-bold">Critical Low Stock</h6>
@@ -359,6 +542,68 @@
         <a href="{% url 'inventory:low_stock' %}" class="btn btn-sm btn-outline-warning w-100">See All Alerts</a>
       </div>
     </div>
+    {% else %}
+    <!-- ── Manager's personal quick stats ─────────────────────────────── -->
+    <div class="card shadow-sm border-0 mb-4">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-receipt me-2"></i>My Recent Invoices</h6>
+      </div>
+      <div class="card-body p-0">
+        <ul class="list-group list-group-flush">
+          {% for inv in my_invoices %}
+          <li class="list-group-item d-flex justify-content-between align-items-center py-3">
+            <div>
+              <div class="fw-bold small">{{ inv.invoice_number }}</div>
+              <small class="text-muted">{{ inv.sale_date|date:"d M Y" }} · {{ inv.customer.name|default:"Walk-in" }}</small>
+            </div>
+            <a href="{% url 'sales:sale_invoice_pdf' inv.id %}" target="_blank"
+               class="btn btn-sm btn-light border" title="Invoice PDF"><i class="bi bi-file-earmark-pdf text-danger"></i></a>
+          </li>
+          {% empty %}
+          <li class="list-group-item text-center py-4 text-muted">No invoices yet — record your first sale!</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+
+    {% if user.profile %}
+    <div class="card shadow-sm border-0">
+      <div class="card-header bg-white py-3">
+        <h6 class="mb-0 fw-bold"><i class="bi bi-sliders me-2"></i>My Permissions</h6>
+      </div>
+      <ul class="list-group list-group-flush small">
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Edit selling price</span>
+          <span>
+            {% if user.profile.can_edit_price %}
+              <span class="badge bg-success-subtle text-success rounded-pill">Yes (max cut {{ user.profile.max_price_reduction_pct }}%)</span>
+            {% else %}<span class="badge bg-secondary-subtle text-secondary rounded-pill">Locked</span>{% endif %}
+          </span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>% discount</span>
+          <span>
+            {% if user.profile.can_discount_percentage %}
+              <span class="badge bg-success-subtle text-success rounded-pill">Yes (max {{ user.profile.max_discount_pct }}%)</span>
+            {% else %}<span class="badge bg-secondary-subtle text-secondary rounded-pill">Locked</span>{% endif %}
+          </span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>Fixed discount</span>
+          <span>
+            {% if user.profile.can_discount_fixed %}
+              <span class="badge bg-success-subtle text-success rounded-pill">Yes (max {{ CURRENCY_SYMBOL }} {{ user.profile.max_discount_amount }})</span>
+            {% else %}<span class="badge bg-secondary-subtle text-secondary rounded-pill">Locked</span>{% endif %}
+          </span>
+        </li>
+        <li class="list-group-item d-flex justify-content-between">
+          <span>My Account ID</span>
+          <span class="font-monospace">{{ user.profile.account_id|truncatechars:13 }}</span>
+        </li>
+      </ul>
+    </div>
+    {% endif %}
+    {% endif %}
   </div>
 </div>
 
@@ -367,77 +612,80 @@
 {% block extra_js %}
 <script>
 /* ── AJAX Insights Refresh ─────────────────────────────────────────── */
-document.getElementById('refreshInsightsBtn').addEventListener('click', function () {
-  const spinner  = document.getElementById('insightsSpinner');
-  const body     = document.getElementById('insightsBody');
-  const btn      = this;
+const refreshBtn = document.getElementById('refreshInsightsBtn');
+if (refreshBtn) {
+  refreshBtn.addEventListener('click', function () {
+    const spinner  = document.getElementById('insightsSpinner');
+    const body     = document.getElementById('insightsBody');
+    const btn      = this;
 
-  spinner.style.display = 'flex';
-  btn.disabled = true;
-  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Refreshing…';
+    spinner.style.display = 'flex';
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Refreshing…';
 
-  fetch("{% url 'dashboard:insights_refresh' %}")
-    .then(r => r.json())
-    .then(data => {
-      // Group cards by section
-      const sections = { sales: [], inventory: [], profitability: [], operational: [] };
-      data.insights.forEach(c => sections[c.section]?.push(c));
+    fetch("{% url 'dashboard:insights_refresh' %}")
+      .then(r => r.json())
+      .then(data => {
+        // Group cards by section
+        const sections = { sales: [], inventory: [], profitability: [], operational: [] };
+        data.insights.forEach(c => sections[c.section]?.push(c));
 
-      const sectionMeta = {
-        sales:         { label: 'Sales Insights',          pill: 'pill-sales',         icon: 'bi-graph-up-arrow' },
-        inventory:     { label: 'Inventory Insights',      pill: 'pill-inventory',     icon: 'bi-boxes' },
-        profitability: { label: 'Profitability Insights',  pill: 'pill-profitability', icon: 'bi-currency-dollar' },
-        operational:   { label: 'Operational Insights',    pill: 'pill-operational',   icon: 'bi-gear' },
-      };
+        const sectionMeta = {
+          sales:         { label: 'Sales Insights',          pill: 'pill-sales',         icon: 'bi-graph-up-arrow' },
+          inventory:     { label: 'Inventory Insights',      pill: 'pill-inventory',     icon: 'bi-boxes' },
+          profitability: { label: 'Profitability Insights',  pill: 'pill-profitability', icon: 'bi-currency-dollar' },
+          operational:   { label: 'Operational Insights',    pill: 'pill-operational',   icon: 'bi-gear' },
+        };
 
-      const sevLabel = { success: 'OK', info: 'Info', warning: 'Warning', critical: 'Critical' };
-      const colSize  = { sales: 'col-md-4', inventory: 'col-md-4', profitability: 'col-md-6', operational: 'col-md-4' };
+        const sevLabel = { success: 'OK', info: 'Info', warning: 'Warning', critical: 'Critical' };
+        const colSize  = { sales: 'col-md-4', inventory: 'col-md-4', profitability: 'col-md-6', operational: 'col-md-4' };
 
-      let html = '';
-      Object.entries(sections).forEach(([key, cards]) => {
-        if (!cards.length) return;
-        const meta = sectionMeta[key];
-        html += `
-          <div class="mb-4">
-            <div class="mb-3">
-              <span class="section-header-pill ${meta.pill}">
-                <i class="bi ${meta.icon}"></i> ${meta.label}
-              </span>
-            </div>
-            <div class="row g-3">
-              ${cards.map(c => `
-                <div class="${colSize[key] || 'col-md-4'}">
-                  <div class="insight-card sev-${c.severity} p-3 h-100">
-                    <div class="d-flex justify-content-between align-items-start mb-2">
-                      <div class="d-flex align-items-center gap-2">
-                        <i class="bi ${c.icon || 'bi-info-circle'} fs-5 text-secondary"></i>
-                        <span class="fw-bold small">${c.title}</span>
+        let html = '';
+        Object.entries(sections).forEach(([key, cards]) => {
+          if (!cards.length) return;
+          const meta = sectionMeta[key];
+          html += `
+            <div class="mb-4">
+              <div class="mb-3">
+                <span class="section-header-pill ${meta.pill}">
+                  <i class="bi ${meta.icon}"></i> ${meta.label}
+                </span>
+              </div>
+              <div class="row g-3">
+                ${cards.map(c => `
+                  <div class="${colSize[key] || 'col-md-4'}">
+                    <div class="insight-card sev-${c.severity} p-3 h-100">
+                      <div class="d-flex justify-content-between align-items-start mb-2">
+                        <div class="d-flex align-items-center gap-2">
+                          <i class="bi ${c.icon || 'bi-info-circle'} fs-5 text-secondary"></i>
+                          <span class="fw-bold small">${c.title}</span>
+                        </div>
+                        <span class="badge badge-sev-${c.severity} ms-2" style="white-space:nowrap;font-size:.65rem;">
+                          ${sevLabel[c.severity] || c.severity}
+                        </span>
                       </div>
-                      <span class="badge badge-sev-${c.severity} ms-2" style="white-space:nowrap;font-size:.65rem;">
-                        ${sevLabel[c.severity] || c.severity}
-                      </span>
+                      <p class="small mb-2 text-secondary lh-sm">${c.summary}</p>
+                      ${c.detail ? `<p class="small text-muted mb-2" style="font-size:.75rem;">${c.detail}</p>` : ''}
+                      ${c.link ? `<a href="${c.link}" class="small fw-semibold text-decoration-none" style="font-size:.75rem;">
+                        View details <i class="bi bi-arrow-right"></i></a>` : ''}
                     </div>
-                    <p class="small mb-2 text-secondary lh-sm">${c.summary}</p>
-                    ${c.detail ? `<p class="small text-muted mb-2" style="font-size:.75rem;">${c.detail}</p>` : ''}
-                    ${c.link ? `<a href="${c.link}" class="small fw-semibold text-decoration-none" style="font-size:.75rem;">
-                      View details <i class="bi bi-arrow-right"></i></a>` : ''}
                   </div>
-                </div>
-              `).join('')}
-            </div>
-          </div>`;
-      });
+                `).join('')}
+              </div>
+            </div>`;
+        });
 
-      body.innerHTML = html;
-    })
-    .catch(() => {
-      body.innerHTML = '<div class="alert alert-danger m-3">Failed to refresh insights. Please try again.</div>';
-    })
-    .finally(() => {
-      spinner.style.display = 'none';
-      btn.disabled = false;
-      btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Refresh';
-    });
-});
+        body.innerHTML = html || '<div class="text-center text-muted py-4">No insights available yet.</div>';
+      })
+      .catch(() => {
+        body.innerHTML = '<div class="alert alert-danger m-3">Failed to refresh insights. Please try again.</div>';
+      })
+      .finally(() => {
+        spinner.style.display = 'none';
+        btn.disabled = false;
+        btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i> Refresh';
+      });
+  });
+}
 </script>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 
-{% block title %}Sale: {{ sale.transaction_id }} | RSA Retail{% endblock %}
-{% block page_title %}Sale Transaction Detail{% endblock %}
+{% block title %}Sale: {{ sale.invoice_number }} | RSA Retail{% endblock %}
+{% block page_title %}Invoice — {{ sale.invoice_number }}{% endblock %}
 
 {% block content %}
 <div class="row">
@@ -9,7 +9,7 @@
         <div class="card shadow-sm border-0 mb-4">
             <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
                 <h6 class="mb-0 fw-bold">Items in this Transaction</h6>
-                <div class="badge {% if sale.status == 'completed' %}bg-success{% else %}bg-danger{% endif %} rounded-pill">
+                <div class="badge {% if sale.status == 'completed' %}bg-success{% elif sale.status == 'pending' %}bg-warning text-dark{% elif sale.status == 'rejected' %}bg-secondary{% else %}bg-danger{% endif %} rounded-pill">
                     {{ sale.get_status_display }}
                 </div>
             </div>
@@ -19,9 +19,11 @@
                         <thead class="bg-light">
                             <tr>
                                 <th class="ps-4">Product</th>
-                                <th>Unit Price</th>
-                                <th>Quantity</th>
-                                <th class="pe-4 text-end">Subtotal</th>
+                                <th>Std Price</th>
+                                <th>Sold Price</th>
+                                <th>Qty</th>
+                                <th>Discount</th>
+                                <th class="pe-4 text-end">Line Total</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -31,24 +33,37 @@
                                     <div class="fw-bold">{{ item.product.name }}</div>
                                     <small class="text-muted">{{ item.product.sku }}</small>
                                 </td>
-                                <td>{{ CURRENCY_SYMBOL }} {{ item.unit_price }}</td>
+                                <td>{{ CURRENCY_SYMBOL }} {{ item.effective_original_price }}</td>
+                                <td>
+                                    {{ CURRENCY_SYMBOL }} {{ item.unit_price }}
+                                    {% if item.unit_price != item.effective_original_price %}
+                                        <small class="badge bg-info-subtle text-info rounded-pill" title="Manager edited the price">edited</small>
+                                    {% endif %}
+                                </td>
                                 <td>{{ item.quantity }}</td>
-                                <td class="pe-4 text-end fw-bold">{{ CURRENCY_SYMBOL }} {{ item.subtotal|floatformat:2 }}</td>
+                                <td class="text-danger">- {{ CURRENCY_SYMBOL }} {{ item.item_discount|floatformat:2 }}</td>
+                                <td class="pe-4 text-end fw-bold">{{ CURRENCY_SYMBOL }} {{ item.net_amount|floatformat:2 }}
+                                    <small class="text-muted d-block">(gross {{ CURRENCY_SYMBOL }} {{ item.subtotal|floatformat:2 }})</small>
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
                         <tfoot class="bg-light-subtle">
                             <tr>
-                                <td colspan="3" class="ps-4 text-end text-muted">Subtotal</td>
-                                <td class="pe-4 text-end fw-bold">{{ CURRENCY_SYMBOL }} {{ sale.total_revenue|add:sale.discount|floatformat:2 }}</td>
+                                <td colspan="5" class="ps-4 text-end text-muted">Subtotal (standard prices)</td>
+                                <td class="pe-4 text-end fw-bold">{{ CURRENCY_SYMBOL }} {{ sale.subtotal|floatformat:2 }}</td>
                             </tr>
                             <tr>
-                                <td colspan="3" class="ps-4 text-end text-muted">Discount</td>
+                                <td colspan="5" class="ps-4 text-end text-muted">Item discounts</td>
+                                <td class="pe-4 text-end text-danger">- {{ CURRENCY_SYMBOL }} {{ sale.item_discount_total|floatformat:2 }}</td>
+                            </tr>
+                            <tr>
+                                <td colspan="5" class="ps-4 text-end text-muted">Transaction discount</td>
                                 <td class="pe-4 text-end text-danger">- {{ CURRENCY_SYMBOL }} {{ sale.discount|floatformat:2 }}</td>
                             </tr>
                             <tr class="h5">
-                                <td colspan="3" class="ps-4 text-end fw-bold">Grand Total</td>
-                                <td class="pe-4 text-end fw-bold text-primary">{{ CURRENCY_SYMBOL }} {{ sale.total_revenue|floatformat:2 }}</td>
+                                <td colspan="5" class="ps-4 text-end fw-bold">Final Payable</td>
+                                <td class="pe-4 text-end fw-bold text-primary">{{ CURRENCY_SYMBOL }} {{ sale.final_payable|floatformat:2 }}</td>
                             </tr>
                         </tfoot>
                     </table>
@@ -59,7 +74,18 @@
         <div class="card shadow-sm border-0">
             <div class="card-body">
                 <h6 class="fw-bold small text-uppercase text-muted mb-2">Transaction Notes</h6>
-                <p class="mb-0 italic">{{ sale.notes|default:"No notes recorded." }}</p>
+                <p class="mb-0 fst-italic">{{ sale.notes|default:"No notes recorded." }}</p>
+                {% if sale.approval_reason %}
+                    <hr>
+                    <h6 class="fw-bold small text-uppercase text-muted mb-2">Approval Info</h6>
+                    <p class="mb-0 small">{{ sale.approval_reason }}</p>
+                    {% if sale.approved_by %}
+                        <p class="mb-0 small text-success"><i class="bi bi-check-circle"></i> Approved by {{ sale.approved_by.username }} on {{ sale.approved_at|date:"d M Y, H:i" }}</p>
+                    {% endif %}
+                    {% if sale.rejected_by %}
+                        <p class="mb-0 small text-danger"><i class="bi bi-x-circle"></i> Rejected by {{ sale.rejected_by.username }} on {{ sale.rejected_at|date:"d M Y, H:i" }}</p>
+                    {% endif %}
+                {% endif %}
             </div>
         </div>
     </div>
@@ -69,8 +95,21 @@
             <div class="card-body">
                 <h6 class="fw-bold small text-uppercase text-muted mb-3">Record Information</h6>
                 <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Invoice #</span>
+                    <span class="fw-bold">{{ sale.invoice_number }}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">TXN ID</span>
                     <span class="fw-bold">{{ sale.transaction_id }}</span>
+                </div>
+                <div class="d-flex justify-content-between mb-2">
+                    <span class="text-muted">Customer</span>
+                    <span>
+                        {% if sale.customer %}
+                            {{ sale.customer.name }}
+                            {% if sale.customer.phone %}<small class="text-muted d-block">{{ sale.customer.phone }}</small>{% endif %}
+                        {% else %}Walk-in{% endif %}
+                    </span>
                 </div>
                 <div class="d-flex justify-content-between mb-2">
                     <span class="text-muted">Date</span>
@@ -84,18 +123,29 @@
                     <span class="text-muted">Recorded By</span>
                     <span class="badge bg-light text-dark border">{{ sale.recorded_by.username }}</span>
                 </div>
-                
+
                 <hr>
-                
+
                 <div class="d-grid gap-2">
-                    <a href="{% url 'sales:sale_receipt' sale.id %}" target="_blank" class="btn btn-outline-primary">
-                        <i class="bi bi-printer me-2"></i> Print Receipt
-                    </a>
-                    
+                    {% if sale.status == 'completed' %}
+                        <a href="{% url 'sales:sale_receipt' sale.id %}" target="_blank" class="btn btn-outline-primary">
+                            <i class="bi bi-printer me-2"></i> Print Receipt
+                        </a>
+                        <a href="{% url 'sales:sale_invoice_pdf' sale.id %}" target="_blank" class="btn btn-outline-danger">
+                            <i class="bi bi-file-earmark-pdf me-2"></i> Invoice PDF
+                        </a>
+                    {% endif %}
+
+                    {% if sale.status == 'pending' and user.profile.role == 'admin' %}
+                        <a href="{% url 'sales:approval_list' %}" class="btn btn-warning">
+                            <i class="bi bi-hourglass-split me-2"></i> Go to Approval Queue
+                        </a>
+                    {% endif %}
+
                     {% if user.profile.role == 'admin' and sale.status == 'completed' %}
                         <form action="{% url 'sales:sale_refund' sale.id %}" method="post" onsubmit="return confirm('Are you sure you want to refund this transaction? Items will be added back to stock.')">
                             {% csrf_token %}
-                            <button type="submit" class="btn btn-outline-danger w-100 mt-2">
+                            <button type="submit" class="btn btn-outline-danger w-100">
                                 <i class="bi bi-arrow-counterclockwise me-2"></i> Refund Transaction
                             </button>
                         </form>

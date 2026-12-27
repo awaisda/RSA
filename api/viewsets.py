@@ -6,6 +6,8 @@ from django.utils import timezone
 from datetime import timedelta
 from inventory.models import Product, Category, StockAdjustment
 from sales.models import SaleTransaction
+from accounts.models import is_admin
+from . import permissions as api_permissions
 from .serializers import (
     ProductSerializer, CategorySerializer,
     StockAdjustmentSerializer, SaleTransactionSerializer,
@@ -23,14 +25,14 @@ class CategoryViewSet(viewsets.ReadOnlyModelViewSet):
 
 class ProductViewSet(viewsets.ModelViewSet):
     """
-    Full CRUD for products.
+    Full CRUD for products (writes admin-only; everyone can read).
     Extra actions:
-      GET /api/v1/products/low_stock/   — products below threshold
+      GET /api/v1/products/low-stock/   — products below threshold
       GET /api/v1/products/restock/     — AI restock report
     """
     queryset = Product.objects.filter(is_active=True).select_related('category').order_by('name')
     serializer_class = ProductSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, api_permissions.IsAdminRole]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['name', 'sku', 'category__name', 'description']
     ordering_fields = ['name', 'stock_quantity', 'unit_price', 'created_at']
@@ -76,21 +78,27 @@ class StockAdjustmentViewSet(viewsets.ModelViewSet):
 
 class SaleTransactionViewSet(viewsets.ReadOnlyModelViewSet):
     """
-    Read-only sales API.
+    Read-only sales API. Managers only see their OWN transactions.
     Extra actions:
       GET /api/v1/sales/summary/   — last 30-day revenue summary
     """
-    queryset = SaleTransaction.objects.all().prefetch_related('items__product').order_by('-created_at')
     serializer_class = SaleTransactionSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, api_permissions.ManagerSelfScope]
     filter_backends = [filters.SearchFilter, filters.OrderingFilter]
     search_fields = ['transaction_id', 'recorded_by__username', 'status']
     ordering_fields = ['sale_date', 'created_at']
 
+    def get_queryset(self):
+        qs = SaleTransaction.objects.all().prefetch_related('items__product') \
+            .select_related('customer').order_by('-created_at')
+        if not is_admin(self.request.user):
+            qs = qs.filter(recorded_by=self.request.user)
+        return qs
+
     @action(detail=False, methods=['get'], url_path='summary')
     def summary(self, request):
         since = timezone.now().date() - timedelta(days=30)
-        txns = SaleTransaction.objects.filter(
+        txns = self.get_queryset().filter(
             status='completed', sale_date__gte=since
         ).prefetch_related('items')
         total = sum(t.total_revenue for t in txns)

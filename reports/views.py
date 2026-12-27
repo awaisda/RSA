@@ -15,10 +15,15 @@ class SalesReportView(LoginRequiredMixin, ListView):
     model = SaleTransaction
     template_name = 'reports/sales_report.html'
     context_object_name = 'sales'
-    
+
     def get_queryset(self):
         queryset = SaleTransaction.objects.filter(status='completed').prefetch_related('items').order_by('-sale_date')
-        
+
+        # Manager: only their own sales (Requirement §12)
+        from accounts.models import is_admin
+        if not is_admin(self.request.user):
+            queryset = queryset.filter(recorded_by=self.request.user)
+
         # Filtering
         start_date = self.request.GET.get('start_date')
         end_date = self.request.GET.get('end_date')
@@ -26,22 +31,27 @@ class SalesReportView(LoginRequiredMixin, ListView):
             queryset = queryset.filter(sale_date__gte=start_date)
         if end_date:
             queryset = queryset.filter(sale_date__lte=end_date)
-            
+
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         sales = self.get_queryset()
-        context['total_revenue'] = sum(s.total_revenue for s in sales)
+        context['total_revenue'] = sum(s.final_payable for s in sales)
         context['total_items'] = SaleItem.objects.filter(transaction__in=sales).aggregate(Sum('quantity'))['quantity__sum'] or 0
-        context['total_discount'] = sales.aggregate(Sum('discount'))['discount__sum'] or 0
+        context['total_discount'] = sum(s.total_discount for s in sales)
         return context
 
 class ExportSalesReportView(LoginRequiredMixin, View):
     def get(self, request, *args, **kwargs):
         export_type = request.GET.get('format', 'excel')
         queryset = SaleTransaction.objects.filter(status='completed').order_by('-sale_date')
-        
+
+        # Manager: only their own sales
+        from accounts.models import is_admin
+        if not is_admin(request.user):
+            queryset = queryset.filter(recorded_by=request.user)
+
         # Re-apply filters
         start_date = request.GET.get('start_date')
         end_date = request.GET.get('end_date')
